@@ -156,6 +156,18 @@
     color: #ff9f9a;
     box-shadow: none;
   }
+  .fallback-box {
+    margin-top: 10px;
+    width: 100%;
+    height: 46px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(0, 0, 0, 0.45);
+    color: #f5f5f7;
+    font-family: "SF Mono", monospace;
+    font-size: 16px;
+  }
   .typing {
     color: #8e8e93;
     font-size: 15px;
@@ -324,29 +336,6 @@
       return "⚡ Művelet: " + act.type;
     }
 
-    function legacyCopy(text) {
-      var ta = document.createElement("textarea");
-      ta.value = text;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "fixed";
-      ta.style.top = "0";
-      ta.style.left = "0";
-      ta.style.width = "2px";
-      ta.style.height = "2px";
-      ta.style.fontSize = "16px";
-      ta.style.color = "transparent";
-      ta.style.background = "transparent";
-      ta.style.border = "none";
-      document.body.appendChild(ta);
-      ta.focus();
-      ta.select();
-      ta.setSelectionRange(0, text.length);
-      var ok = false;
-      try { ok = document.execCommand("copy"); } catch (e) {}
-      document.body.removeChild(ta);
-      return ok;
-    }
-
     function markCopiedState(ok, errMsg) {
       var btns = document.querySelectorAll(".commit-btn");
       btns.forEach(function(b) {
@@ -356,7 +345,7 @@
           b.textContent = "✓ Rögzítve! Koppints a bezárásra (X)";
         } else {
           b.classList.add("failed");
-          b.textContent = "❌ Vágólap hiba: " + (errMsg || "nem sikerült");
+          b.textContent = "❌ Másolás tiltva — bökj a lenti mezőben a Másolásra";
         }
       });
 
@@ -367,22 +356,47 @@
       }
     }
 
+    function fallbackVisibleCopy(payload, errMsg) {
+      var existing = document.getElementById("fallbackCopyBox");
+      if (existing) existing.remove();
+
+      var ta = document.createElement("textarea");
+      ta.id = "fallbackCopyBox";
+      ta.className = "fallback-box";
+      ta.value = payload;
+      ta.setAttribute("readonly", "");
+      chat.appendChild(ta);
+
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, payload.length);
+
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+
+      if (ok) {
+        ta.remove();
+        markCopiedState(true);
+      } else {
+        markCopiedState(false, errMsg);
+        window.scrollTo(0, document.body.scrollHeight);
+      }
+    }
+
     function commitToClipboard() {
       var payload = (CFG.BRIDGE_PREFIX || "AI_BRIDGE_V1::") + JSON.stringify({
         actions: pendingActions,
         history: historyList.slice(-(CFG.MAX_HISTORY || 6))
       });
 
-      var syncOk = legacyCopy(payload);
-
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(payload).then(function() {
           markCopiedState(true);
         }).catch(function(err) {
-          markCopiedState(syncOk, err && err.message);
+          fallbackVisibleCopy(payload, err && err.message);
         });
       } else {
-        markCopiedState(syncOk, "Clipboard API nem elérhető");
+        fallbackVisibleCopy(payload, "Clipboard API nem elérhető");
       }
     }
 
