@@ -34,6 +34,13 @@
     text-transform: uppercase;
     color: #98989d;
   }
+  .ctx-badge {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #6e6e73;
+  }
   .header-actions {
     display: flex;
     gap: 8px;
@@ -143,6 +150,12 @@
     color: #30d158;
     box-shadow: none;
   }
+  .commit-btn.failed {
+    border-color: rgba(255, 69, 58, 0.6);
+    background: rgba(255, 69, 58, 0.22);
+    color: #ff9f9a;
+    box-shadow: none;
+  }
   .typing {
     color: #8e8e93;
     font-size: 15px;
@@ -198,7 +211,7 @@
 </head>
 <body>
   <div class="header">
-    <div class="header-left"><span id="orb" class="orb"></span> Asszisztens</div>
+    <div class="header-left"><span id="orb" class="orb"></span> Asszisztens <span id="ctxBadge" class="ctx-badge"></span></div>
     <div class="header-actions">
       <button id="saveMemBtn" type="button" class="pill-btn" onclick="commitToClipboard()">Mentés</button>
       <button type="button" class="pill-btn" onclick="resetChat()">Új chat</button>
@@ -217,7 +230,7 @@
 
   <script>
     function fromBase64Url(b64url) {
-      var b64 = b64url.replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
+      var b64 = b64url.trim().replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
       while (b64.length % 4) b64 += "=";
       var bin = atob(b64);
       var bytes = new Uint8Array(bin.length);
@@ -274,6 +287,11 @@
     var chat = document.getElementById("chat");
     var orb = document.getElementById("orb");
 
+    var badge = document.getElementById("ctxBadge");
+    if (badge) {
+      badge.textContent = DEVICE_CONTEXT ? "• ctx OK" : "• nincs ctx";
+    }
+
     function esc(s) {
       return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
@@ -294,7 +312,7 @@
     function describeAction(act) {
       if (act.type === "create_calendar") return "📅 Naptárba: " + act.title + " (" + (act.start_iso || "").slice(0, 16).replace("T", " ") + ")";
       if (act.type === "delete_calendar") return "🗑️ Naptárból törlés: " + act.title;
-      if (act.type === "create_reminder") return "✅ Emlékeztető: " + act.title;
+      if (act.type === "create_reminder") return "✅ Emlékeztető: " + act.title + (act.start_iso ? " (" + act.start_iso.slice(11, 16) + ")" : "");
       if (act.type === "complete_reminder") return "☑️ Kipipálás: " + act.title;
       if (act.type === "delete_reminder") return "🗑️ Emlékeztető törlés: " + act.title;
       if (act.type === "navigate") return "🧭 Navigáció: " + act.destination;
@@ -306,17 +324,47 @@
       return "⚡ Művelet: " + act.type;
     }
 
-    function syncCopy(text) {
+    function legacyCopy(text) {
       var ta = document.createElement("textarea");
       ta.value = text;
+      ta.setAttribute("readonly", "");
       ta.style.position = "fixed";
-      ta.style.opacity = "0";
+      ta.style.top = "0";
+      ta.style.left = "0";
+      ta.style.width = "2px";
+      ta.style.height = "2px";
+      ta.style.fontSize = "16px";
+      ta.style.color = "transparent";
+      ta.style.background = "transparent";
+      ta.style.border = "none";
       document.body.appendChild(ta);
       ta.focus();
       ta.select();
-      ta.setSelectionRange(0, 999999);
-      document.execCommand("copy");
+      ta.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
       document.body.removeChild(ta);
+      return ok;
+    }
+
+    function markCopiedState(ok, errMsg) {
+      var btns = document.querySelectorAll(".commit-btn");
+      btns.forEach(function(b) {
+        if (ok) {
+          b.classList.remove("failed");
+          b.classList.add("committed");
+          b.textContent = "✓ Rögzítve! Koppints a bezárásra (X)";
+        } else {
+          b.classList.add("failed");
+          b.textContent = "❌ Vágólap hiba: " + (errMsg || "nem sikerült");
+        }
+      });
+
+      var memBtn = document.getElementById("saveMemBtn");
+      if (memBtn && ok) {
+        memBtn.classList.add("saved");
+        memBtn.textContent = "Mentve ✓";
+      }
     }
 
     function commitToClipboard() {
@@ -324,18 +372,17 @@
         actions: pendingActions,
         history: historyList.slice(-(CFG.MAX_HISTORY || 6))
       });
-      syncCopy(payload);
 
-      var btns = document.querySelectorAll(".commit-btn");
-      btns.forEach(function(b) {
-        b.classList.add("committed");
-        b.textContent = "✓ Rögzítve! Koppints a bezárásra (X)";
-      });
+      var syncOk = legacyCopy(payload);
 
-      var memBtn = document.getElementById("saveMemBtn");
-      if (memBtn) {
-        memBtn.classList.add("saved");
-        memBtn.textContent = "Mentve ✓";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(payload).then(function() {
+          markCopiedState(true);
+        }).catch(function(err) {
+          markCopiedState(syncOk, err && err.message);
+        });
+      } else {
+        markCopiedState(syncOk, "Clipboard API nem elérhető");
       }
     }
 
@@ -352,20 +399,34 @@
       setTimeout(function() { window.scrollTo(0, document.body.scrollHeight); }, 60);
     }
 
-    function buildPrompt() {
+    function getLocalIsoString() {
       var now = new Date();
+      var tzMin = -now.getTimezoneOffset();
+      var sign = tzMin >= 0 ? "+" : "-";
+      var pad = function(n) { return String(Math.floor(Math.abs(n))).padStart(2, "0"); };
+      return now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "T" +
+        pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds()) +
+        sign + pad(tzMin / 60) + ":" + pad(tzMin % 60);
+    }
+
+    function buildPrompt() {
+      var localIso = getLocalIsoString();
       return [
         "Te egy gyors, természetes stílusú, magyar nyelvű személyi asszisztens vagy iOS-en.",
-        "Jelenlegi pontos helyi idő: " + now.toLocaleString("hu-HU") + " (ISO: " + now.toISOString() + ").",
+        "Jelenlegi pontos helyi idő (ISO): " + localIso,
         "",
-        DEVICE_CONTEXT,
+        "A FELHASZNÁLÓ ESZKÖZÉRŐL BEOLVASOTT ÉLŐ ADATOK:",
+        DEVICE_CONTEXT ? DEVICE_CONTEXT : "(Üres lista — nincs közelgő naptárbejegyzés vagy nyitott emlékeztető.)",
         "",
         "FELADATOD:",
-        '1. Ha a felhasználó a naptáráról vagy teendőiről kérdez, válaszolj közvetlenül a fenti listák alapján ("actions": []).',
-        '2. Ha létrehozást, törlést, kipipálást, hívást, ébresztőt vagy app-indítást kér, tedd be a műveleteket az "actions" tömbbe.',
-        '3. Tömeges (bulk) kérésnél tegyél több elemet az "actions" tömbbe!',
+        '1. Ha a felhasználó a naptáráról vagy emlékeztetőiről kérdez, válaszolj közvetlenül a fenti adatokból ("actions": []). Ha a fenti lista üres, mondd meg, hogy jelenleg nincs rögzített tétel (soha ne mondd, hogy nem férsz hozzá!).',
+        '2. Ha emlékeztetőt ("emlékeztess..."), naptárbejegyzést, törlést, kipipálást, hívást, ébresztőt vagy navigációt kér, KÖTELEZŐ betenni az objektumot az "actions" tömbbe!',
+        '3. TILOS üres "actions": [] tömbbel azt válaszolni, hogy beállítottál vagy létrehoztál valamit — a telefon CSAK az "actions" tömbben lévő elemeket hajtja végre!',
         "",
-        "KÖTELEZŐ VÁLASZFORMÁTUM (kizárólag érvényes JSON):",
+        "PÉLDA EMLÉKEZTETŐRE:",
+        '{"needs_search": false, "search_query": "", "actions": [{"type": "create_reminder", "title": "Vízivás", "start_iso": "' + localIso + '"}], "reply": "Rögzítem az emlékeztetőt."}',
+        "",
+        "VÁLASZFORMÁTUM (kizárólag érvényes JSON):",
         "{",
         '  "needs_search": boolean,',
         '  "search_query": "keresőkifejezés ha needs_search true, különben üres",',
@@ -373,7 +434,7 @@
         "    {",
         '      "type": "create_calendar" | "delete_calendar" | "create_reminder" | "complete_reminder" | "delete_reminder" | "navigate" | "spotify" | "call" | "set_alarm" | "delete_alarm" | "note",',
         '      "title": "pontos cím",',
-        '      "start_iso": "YYYY-MM-DDTHH:mm:ss+01:00 (nyári időszámításnál +02:00)",',
+        '      "start_iso": "YYYY-MM-DDTHH:mm:ss+01:00 (a fenti helyi időből kiszámolva, ugyanezzel az időzónával)",',
         '      "end_iso": "opcionális befejezés ISO",',
         '      "notes": "részletek vagy jegyzet",',
         '      "app": "waze" | "google_maps" | "apple_maps",',
@@ -405,7 +466,7 @@
         body: JSON.stringify({
           system_instruction: { parts: [{ text: buildPrompt() }] },
           contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 1200 }
+          generationConfig: { responseMimeType: "application/json", temperature: 0.15, maxOutputTokens: 2000 }
         })
       });
 
@@ -424,7 +485,7 @@
           body: JSON.stringify({
             contents: historyList.concat([{ role: "user", parts: [{ text: userText + "\n(Keresési fókusz: " + decision.search_query + "). Válaszolj tömören magyarul a friss adatok alapján." }] }]),
             tools: [{ google_search: {} }],
-            generationConfig: { temperature: 0.55, maxOutputTokens: 600 }
+            generationConfig: { temperature: 0.55, maxOutputTokens: 1500 }
           })
         });
         var sData = await sRes.json();
