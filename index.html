@@ -225,36 +225,47 @@
       return new TextDecoder("utf-8").decode(bytes);
     }
 
-    var SESSION = null;
+    var parsedCfg = null;
+    var DEVICE_CONTEXT = "";
     var DEBUG_ERR = "";
-    var FULL_URL = window.location.href;
 
     try {
-      var rawHash = window.location.hash.slice(1);
       var params = new URLSearchParams(window.location.search);
-      var rawData = rawHash || params.get("d");
-      if (rawData) {
-        SESSION = JSON.parse(fromBase64Url(rawData));
-        if (SESSION && SESSION.cfg && SESSION.cfg.FREE_KEY) {
-          localStorage.setItem("ai_cfg", JSON.stringify(SESSION.cfg));
-        }
+      var k1 = params.get("k1");
+      var k2 = params.get("k2");
+      var ctxParam = params.get("ctx");
+
+      if (k1) {
+        parsedCfg = {
+          FREE_KEY: k1,
+          SEARCH_KEY: k2 || k1,
+          TEXT_MODEL: "gemini-3.5-flash-lite",
+          VISION_AND_SEARCH_MODEL: "gemini-3.8-flash",
+          MAX_HISTORY: 6,
+          BRIDGE_PREFIX: "AI_BRIDGE_V1::"
+        };
+        try { localStorage.setItem("ai_cfg", JSON.stringify(parsedCfg)); } catch (e) {}
+      }
+
+      if (ctxParam) {
+        DEVICE_CONTEXT = fromBase64Url(ctxParam).trim();
+      } else if (!k1 && !localStorage.getItem("ai_cfg")) {
+        DEBUG_ERR = "Hiányzó paraméterek: " + window.location.href;
+      }
+
+      if (window.location.search) {
         history.replaceState(null, "", window.location.pathname);
-      } else {
-        DEBUG_ERR = "Nincs #hash adat az URL-ben: " + FULL_URL;
       }
     } catch (e) {
-      DEBUG_ERR = "Dekódolási hiba: " + e.message + " | URL: " + FULL_URL;
+      DEBUG_ERR = "Dekódolási hiba: " + e.message;
     }
 
     var savedCfg = {};
     try { savedCfg = JSON.parse(localStorage.getItem("ai_cfg") || "{}"); } catch (e) {}
 
-    var CFG = (SESSION && SESSION.cfg && SESSION.cfg.FREE_KEY) ? SESSION.cfg : savedCfg;
-    var DEVICE_CONTEXT = (SESSION && SESSION.context) || "";
-    var savedHist = [];
-    try { savedHist = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
-    var historyList = (SESSION && Array.isArray(SESSION.history) && SESSION.history.length > 0) ? SESSION.history : savedHist;
-    var initialText = (SESSION && SESSION.initialText) || "";
+    var CFG = parsedCfg || savedCfg;
+    var historyList = [];
+    try { historyList = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
     var pendingActions = [];
     var busy = false;
 
@@ -526,10 +537,6 @@
         sendNow();
       }
     });
-
-    if (initialText) {
-      setTimeout(function() { inp.value = initialText; sendNow(); }, 150);
-    }
   </script>
 </body>
 </html>
