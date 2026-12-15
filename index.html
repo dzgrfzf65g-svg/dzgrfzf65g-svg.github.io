@@ -70,31 +70,6 @@
     color: #ffffff;
     margin-bottom: 12px;
   }
-  .file-chip {
-    display: inline-block;
-    background: rgba(94, 92, 230, 0.22);
-    border: 1px solid rgba(94, 92, 230, 0.5);
-    color: #d8d7ff;
-    padding: 8px 12px;
-    border-radius: 12px;
-    font-size: 14px;
-    margin-bottom: 12px;
-  }
-  .quick-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-  .quick-chips button {
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: #fff;
-    padding: 8px 14px;
-    border-radius: 18px;
-    font-size: 14px;
-    font-family: inherit;
-  }
   #chat {
     display: flex;
     flex-direction: column;
@@ -219,7 +194,6 @@
     </div>
   </div>
   <div id="welcome" class="welcome">Miben segíthetek?</div>
-  <div id="fileArea"></div>
   <div id="chat"></div>
 
   <div class="input-dock">
@@ -231,7 +205,7 @@
 
   <script>
     function fromBase64Url(b64url) {
-      var b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
+      var b64 = b64url.replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
       while (b64.length % 4) b64 += "=";
       var bin = atob(b64);
       var bytes = new Uint8Array(bin.length);
@@ -241,9 +215,10 @@
 
     var SESSION = null;
     try {
-      var rawHash = window.location.hash.slice(1);
-      if (rawHash) {
-        SESSION = JSON.parse(fromBase64Url(rawHash));
+      var params = new URLSearchParams(window.location.search);
+      var rawData = params.get("d") || window.location.hash.slice(1);
+      if (rawData) {
+        SESSION = JSON.parse(fromBase64Url(rawData));
         history.replaceState(null, "", window.location.pathname);
       }
     } catch (e) {}
@@ -251,7 +226,6 @@
     var CFG = (SESSION && SESSION.cfg) || {};
     var DEVICE_CONTEXT = (SESSION && SESSION.context) || "";
     var historyList = (SESSION && SESSION.history) || [];
-    var attachedFile = (SESSION && SESSION.file) || null;
     var initialText = (SESSION && SESSION.initialText) || "";
     var pendingActions = [];
     var busy = false;
@@ -274,17 +248,6 @@
 
     if (!SESSION) {
       document.getElementById("welcome").textContent = "Indítsd el a Parancsok appból.";
-    }
-
-    if (attachedFile) {
-      document.getElementById("welcome").textContent = "Mit csináljak a fájllal?";
-      document.getElementById("fileArea").innerHTML =
-        '<div id="fileChip" class="file-chip">📎 Csatolva: <strong>' + esc(attachedFile.label) + '</strong></div>' +
-        '<div id="quickChips" class="quick-chips">' +
-          '<button type="button" onclick="quickSend(\'Elemezd ezt a fájlt röviden\')">Elemezd</button>' +
-          '<button type="button" onclick="quickSend(\'Írd be a dátumokat a naptárba\')">Naptárba</button>' +
-          '<button type="button" onclick="quickSend(\'Készíts belőle teendőket\')">Teendők</button>' +
-        '</div>';
     }
 
     function describeAction(act) {
@@ -325,7 +288,7 @@
       var btns = document.querySelectorAll(".commit-btn");
       btns.forEach(function(b) {
         b.classList.add("committed");
-        b.textContent = "✓ Rögzítve! Koppints jobb fent a ✓ pipára";
+        b.textContent = "✓ Rögzítve! Koppints a bezárásra (X)";
       });
 
       var memBtn = document.getElementById("saveMemBtn");
@@ -358,7 +321,7 @@
         "",
         "FELADATOD:",
         '1. Ha a felhasználó a naptáráról vagy teendőiről kérdez, válaszolj közvetlenül a fenti listák alapján ("actions": []).',
-        '2. Ha létrehozást, törlést, kipipálást, hívást, ébresztőt vagy app-indítást kér (vagy a csatolt fájlban/képen esemény/teendő látható), tedd be a műveleteket az "actions" tömbbe.',
+        '2. Ha létrehozást, törlést, kipipálást, hívást, ébresztőt vagy app-indítást kér, tedd be a műveleteket az "actions" tömbbe.',
         '3. Tömeges (bulk) kérésnél tegyél több elemet az "actions" tömbbe!',
         "",
         "KÖTELEZŐ VÁLASZFORMÁTUM (kizárólag érvényes JSON):",
@@ -393,22 +356,14 @@
 
     async function askGemini(userText) {
       if (!CFG.FREE_KEY) throw new Error("Hiányzó munkamenet-adat. Indítsd a Parancsokból!");
-      var hasFile = Boolean(attachedFile && attachedFile.base64);
-      var model = hasFile ? CFG.VISION_AND_SEARCH_MODEL : CFG.TEXT_MODEL;
-      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + CFG.FREE_KEY;
-
-      var parts = [];
-      if (hasFile) {
-        parts.push({ inline_data: { mime_type: attachedFile.mimeType, data: attachedFile.base64 } });
-      }
-      parts.push({ text: userText });
+      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + CFG.TEXT_MODEL + ":generateContent?key=" + CFG.FREE_KEY;
 
       var res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           system_instruction: { parts: [{ text: buildPrompt() }] },
-          contents: historyList.concat([{ role: "user", parts: parts }]),
+          contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
           generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 1200 }
         })
       });
@@ -444,11 +399,6 @@
       btn.classList.toggle("on", !busy && inp.value.trim().length > 0);
     });
 
-    function quickSend(txt) {
-      inp.value = txt;
-      sendNow();
-    }
-
     function resetChat() {
       historyList = [];
       pendingActions = [];
@@ -467,8 +417,6 @@
       busy = true;
 
       document.getElementById("welcome").style.display = "none";
-      var qc = document.getElementById("quickChips");
-      if (qc) qc.style.display = "none";
 
       var uDiv = document.createElement("div");
       uDiv.className = "user-msg";
@@ -489,14 +437,11 @@
         var result = await askGemini(val);
         tDiv.remove();
 
-        var savedUserText = attachedFile ? "[" + attachedFile.label + "] " + val : val;
-        attachedFile = null;
-
         if (result.actions && result.actions.length > 0) {
           pendingActions = pendingActions.concat(result.actions);
         }
 
-        historyList.push({ role: "user", parts: [{ text: savedUserText }] });
+        historyList.push({ role: "user", parts: [{ text: val }] });
         historyList.push({ role: "model", parts: [{ text: result.reply }] });
         if (historyList.length > (CFG.MAX_HISTORY || 6)) {
           historyList = historyList.slice(-(CFG.MAX_HISTORY || 6));
@@ -551,7 +496,7 @@
     });
 
     if (initialText) {
-      setTimeout(function() { quickSend(initialText); }, 150);
+      setTimeout(function() { inp.value = initialText; sendNow(); }, 150);
     }
   </script>
 </body>
