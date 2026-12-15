@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Asszisztens</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 52px 16px 115px 16px;
+    min-height: 100vh;
+    background: radial-gradient(circle at top center, #1c1c24 0%, #0a0a0c 100%);
+    color: #f5f5f7;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+    font-size: 17px;
+    line-height: 1.48;
+    -webkit-font-smoothing: antialiased;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #98989d;
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .pill-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #b0b0b8;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    font-family: inherit;
+  }
+  .pill-btn.saved {
+    background: rgba(48, 209, 88, 0.2);
+    border-color: rgba(48, 209, 88, 0.5);
+    color: #30d158;
+  }
+  .orb {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #5e5ce6, #bf5af2, #ff375f);
+    box-shadow: 0 0 10px rgba(191, 90, 242, 0.7);
+  }
+  .orb.loading { animation: pulse 0.7s infinite alternate; }
+  @keyframes pulse {
+    from { transform: scale(0.85); opacity: 0.5; }
+    to { transform: scale(1.4); opacity: 1; }
+  }
+  .welcome {
+    font-size: 24px;
+    font-weight: 600;
+    color: #ffffff;
+    margin-bottom: 12px;
+  }
+  .file-chip {
+    display: inline-block;
+    background: rgba(94, 92, 230, 0.22);
+    border: 1px solid rgba(94, 92, 230, 0.5);
+    color: #d8d7ff;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    margin-bottom: 12px;
+  }
+  .quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .quick-chips button {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 18px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  #chat {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .user-msg {
+    align-self: flex-end;
+    background: rgba(255, 255, 255, 0.13);
+    color: #ffffff;
+    padding: 10px 14px;
+    border-radius: 18px 18px 4px 18px;
+    max-width: 85%;
+    font-size: 16px;
+  }
+  .bot-msg {
+    align-self: flex-start;
+    color: #ffffff;
+    font-size: 17px;
+    width: 100%;
+  }
+  .bot-msg strong { font-weight: 600; }
+  code {
+    background: rgba(255, 255, 255, 0.12);
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-family: "SF Mono", monospace;
+    font-size: 14px;
+  }
+  .action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .action-preview {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 10px 14px;
+    font-size: 15px;
+    color: #e5e5ea;
+  }
+  .commit-btn {
+    margin-top: 12px;
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: 16px;
+    border: 1px solid rgba(191, 90, 242, 0.55);
+    background: linear-gradient(135deg, rgba(94, 92, 230, 0.35), rgba(191, 90, 242, 0.35));
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    text-align: center;
+    box-shadow: 0 4px 16px rgba(94, 92, 230, 0.25);
+  }
+  .commit-btn.committed {
+    border-color: rgba(48, 209, 88, 0.6);
+    background: rgba(48, 209, 88, 0.22);
+    color: #30d158;
+    box-shadow: none;
+  }
+  .typing {
+    color: #8e8e93;
+    font-size: 15px;
+    font-style: italic;
+  }
+  .input-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
+    background: rgba(14, 14, 18, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .input-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 24px;
+    padding: 6px 6px 6px 16px;
+  }
+  .input-pill input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #ffffff;
+    font-size: 16px;
+    font-family: inherit;
+  }
+  .input-pill input::placeholder { color: #8e8e93; }
+  .send-btn {
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #5e5ce6, #bf5af2);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 17px;
+    opacity: 0.35;
+    transition: opacity 0.15s ease;
+  }
+  .send-btn.on { opacity: 1; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-left"><span id="orb" class="orb"></span> Asszisztens</div>
+    <div class="header-actions">
+      <button id="saveMemBtn" type="button" class="pill-btn" onclick="commitToClipboard()">Mentés</button>
+      <button type="button" class="pill-btn" onclick="resetChat()">Új chat</button>
+    </div>
+  </div>
+  <div id="welcome" class="welcome">Miben segíthetek?</div>
+  <div id="fileArea"></div>
+  <div id="chat"></div>
+
+  <div class="input-dock">
+    <div class="input-pill">
+      <input id="inp" type="text" enterkeyhint="send" placeholder="Írj valamit..." autocomplete="off">
+      <button id="btn" class="send-btn" type="button">↑</button>
+    </div>
+  </div>
+
+  <script>
+    function fromBase64Url(b64url) {
+      var b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+
+    var SESSION = null;
+    try {
+      var rawHash = window.location.hash.slice(1);
+      if (rawHash) {
+        SESSION = JSON.parse(fromBase64Url(rawHash));
+        history.replaceState(null, "", window.location.pathname);
+      }
+    } catch (e) {}
+
+    var CFG = (SESSION && SESSION.cfg) || {};
+    var DEVICE_CONTEXT = (SESSION && SESSION.context) || "";
+    var historyList = (SESSION && SESSION.history) || [];
+    var attachedFile = (SESSION && SESSION.file) || null;
+    var initialText = (SESSION && SESSION.initialText) || "";
+    var pendingActions = [];
+    var busy = false;
+
+    var inp = document.getElementById("inp");
+    var btn = document.getElementById("btn");
+    var chat = document.getElementById("chat");
+    var orb = document.getElementById("orb");
+
+    function esc(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function formatText(s) {
+      return esc(s)
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/`(.+?)`/g, "<code>$1</code>")
+        .replace(/\n/g, "<br>");
+    }
+
+    if (!SESSION) {
+      document.getElementById("welcome").textContent = "Indítsd el a Parancsok appból.";
+    }
+
+    if (attachedFile) {
+      document.getElementById("welcome").textContent = "Mit csináljak a fájllal?";
+      document.getElementById("fileArea").innerHTML =
+        '<div id="fileChip" class="file-chip">📎 Csatolva: <strong>' + esc(attachedFile.label) + '</strong></div>' +
+        '<div id="quickChips" class="quick-chips">' +
+          '<button type="button" onclick="quickSend(\'Elemezd ezt a fájlt röviden\')">Elemezd</button>' +
+          '<button type="button" onclick="quickSend(\'Írd be a dátumokat a naptárba\')">Naptárba</button>' +
+          '<button type="button" onclick="quickSend(\'Készíts belőle teendőket\')">Teendők</button>' +
+        '</div>';
+    }
+
+    function describeAction(act) {
+      if (act.type === "create_calendar") return "📅 Naptárba: " + act.title + " (" + (act.start_iso || "").slice(0, 16).replace("T", " ") + ")";
+      if (act.type === "delete_calendar") return "🗑️ Naptárból törlés: " + act.title;
+      if (act.type === "create_reminder") return "✅ Emlékeztető: " + act.title;
+      if (act.type === "complete_reminder") return "☑️ Kipipálás: " + act.title;
+      if (act.type === "delete_reminder") return "🗑️ Emlékeztető törlés: " + act.title;
+      if (act.type === "navigate") return "🧭 Navigáció: " + act.destination;
+      if (act.type === "spotify") return "🎵 Spotify: " + (act.query || "kedvenc lista");
+      if (act.type === "call") return "📞 Hívás: " + (act.contact_name || act.phone_number);
+      if (act.type === "set_alarm") return "⏰ Ébresztő: " + act.time;
+      if (act.type === "delete_alarm") return "🗑️ Ébresztő törlés: " + act.time;
+      if (act.type === "note") return "📋 Vágólapra másolás";
+      return "⚡ Művelet: " + act.type;
+    }
+
+    function syncCopy(text) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, 999999);
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+
+    function commitToClipboard() {
+      var payload = (CFG.BRIDGE_PREFIX || "AI_BRIDGE_V1::") + JSON.stringify({
+        actions: pendingActions,
+        history: historyList.slice(-(CFG.MAX_HISTORY || 6))
+      });
+      syncCopy(payload);
+
+      var btns = document.querySelectorAll(".commit-btn");
+      btns.forEach(function(b) {
+        b.classList.add("committed");
+        b.textContent = "✓ Rögzítve! Koppints jobb fent a ✓ pipára";
+      });
+
+      var memBtn = document.getElementById("saveMemBtn");
+      if (memBtn) {
+        memBtn.classList.add("saved");
+        memBtn.textContent = "Mentve ✓";
+      }
+    }
+
+    if (historyList.length > 0) {
+      document.getElementById("welcome").style.display = "none";
+      historyList.forEach(function(item) {
+        var txt = (item.parts && item.parts[0] && item.parts[0].text) || "";
+        if (!txt) return;
+        var div = document.createElement("div");
+        div.className = item.role === "user" ? "user-msg" : "bot-msg";
+        div.innerHTML = formatText(txt);
+        chat.appendChild(div);
+      });
+      setTimeout(function() { window.scrollTo(0, document.body.scrollHeight); }, 60);
+    }
+
+    function buildPrompt() {
+      var now = new Date();
+      return [
+        "Te egy gyors, természetes stílusú, magyar nyelvű személyi asszisztens vagy iOS-en.",
+        "Jelenlegi pontos helyi idő: " + now.toLocaleString("hu-HU") + " (ISO: " + now.toISOString() + ").",
+        "",
+        DEVICE_CONTEXT,
+        "",
+        "FELADATOD:",
+        '1. Ha a felhasználó a naptáráról vagy teendőiről kérdez, válaszolj közvetlenül a fenti listák alapján ("actions": []).',
+        '2. Ha létrehozást, törlést, kipipálást, hívást, ébresztőt vagy app-indítást kér (vagy a csatolt fájlban/képen esemény/teendő látható), tedd be a műveleteket az "actions" tömbbe.',
+        '3. Tömeges (bulk) kérésnél tegyél több elemet az "actions" tömbbe!',
+        "",
+        "KÖTELEZŐ VÁLASZFORMÁTUM (kizárólag érvényes JSON):",
+        "{",
+        '  "needs_search": boolean,',
+        '  "search_query": "keresőkifejezés ha needs_search true, különben üres",',
+        '  "actions": [',
+        "    {",
+        '      "type": "create_calendar" | "delete_calendar" | "create_reminder" | "complete_reminder" | "delete_reminder" | "navigate" | "spotify" | "call" | "set_alarm" | "delete_alarm" | "note",',
+        '      "title": "pontos cím",',
+        '      "start_iso": "YYYY-MM-DDTHH:mm:ss+01:00 (nyári időszámításnál +02:00)",',
+        '      "end_iso": "opcionális befejezés ISO",',
+        '      "notes": "részletek vagy jegyzet",',
+        '      "app": "waze" | "google_maps" | "apple_maps",',
+        '      "destination": "célállomás neve vagy címe",',
+        '      "mode": "driving" | "walking" | "transit",',
+        '      "query": "Spotify keresés vagy mentett lista neve",',
+        '      "contact_name": "hívandó személy neve",',
+        '      "phone_number": "telefonszám",',
+        '      "time": "HH:mm formátum ébresztőhöz, vagy all minden ébresztő törléséhez"',
+        "    }",
+        "  ],",
+        '  "reply": "A felhasználónak szánt természetes, rövid magyar válasz"',
+        "}",
+        "",
+        "SZABÁLYOK:",
+        '- Állítsd "needs_search": true értékre KIZÁRÓLAG akkor, ha friss, valós idejű internetes adat kell (időjárás, hírek, árfolyam, nyitvatartás, élő sporteredmények). Ilyenkor "actions": [].',
+        '- Törlésnél és kipipálásnál a fenti listákból másold ki az elem pontos címét a "title" mezőbe!',
+        '- Navigációnál ha a felhasználó nem nevez meg appot, hagyd az "app" mezőt üresen.'
+      ].join("\n");
+    }
+
+    async function askGemini(userText) {
+      if (!CFG.FREE_KEY) throw new Error("Hiányzó munkamenet-adat. Indítsd a Parancsokból!");
+      var hasFile = Boolean(attachedFile && attachedFile.base64);
+      var model = hasFile ? CFG.VISION_AND_SEARCH_MODEL : CFG.TEXT_MODEL;
+      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + CFG.FREE_KEY;
+
+      var parts = [];
+      if (hasFile) {
+        parts.push({ inline_data: { mime_type: attachedFile.mimeType, data: attachedFile.base64 } });
+      }
+      parts.push({ text: userText });
+
+      var res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: buildPrompt() }] },
+          contents: historyList.concat([{ role: "user", parts: parts }]),
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 1200 }
+        })
+      });
+
+      var data = await res.json();
+      if (data.error) throw new Error(data.error.message);
+
+      var raw = (data.candidates && data.candidates[0].content.parts[0].text) || "{}";
+      raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+      var decision = JSON.parse(raw);
+
+      if (decision.needs_search) {
+        var sUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + CFG.VISION_AND_SEARCH_MODEL + ":generateContent?key=" + CFG.SEARCH_KEY;
+        var sRes = await fetch(sUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: historyList.concat([{ role: "user", parts: [{ text: userText + "\n(Keresési fókusz: " + decision.search_query + "). Válaszolj tömören magyarul a friss adatok alapján." }] }]),
+            tools: [{ google_search: {} }],
+            generationConfig: { temperature: 0.55, maxOutputTokens: 600 }
+          })
+        });
+        var sData = await sRes.json();
+        if (sData.error) throw new Error(sData.error.message);
+        var sReply = (sData.candidates && sData.candidates[0].content.parts[0].text) || "Nem találtam friss adatot.";
+        return { reply: sReply, searched: true, actions: [] };
+      }
+
+      return { reply: decision.reply, searched: false, actions: decision.actions || [] };
+    }
+
+    inp.addEventListener("input", function() {
+      btn.classList.toggle("on", !busy && inp.value.trim().length > 0);
+    });
+
+    function quickSend(txt) {
+      inp.value = txt;
+      sendNow();
+    }
+
+    function resetChat() {
+      historyList = [];
+      pendingActions = [];
+      chat.innerHTML = "";
+      document.getElementById("welcome").style.display = "block";
+      var memBtn = document.getElementById("saveMemBtn");
+      if (memBtn) {
+        memBtn.classList.remove("saved");
+        memBtn.textContent = "Mentés";
+      }
+    }
+
+    async function sendNow() {
+      var val = inp.value.trim();
+      if (!val || busy) return;
+      busy = true;
+
+      document.getElementById("welcome").style.display = "none";
+      var qc = document.getElementById("quickChips");
+      if (qc) qc.style.display = "none";
+
+      var uDiv = document.createElement("div");
+      uDiv.className = "user-msg";
+      uDiv.textContent = val;
+      chat.appendChild(uDiv);
+
+      var tDiv = document.createElement("div");
+      tDiv.className = "typing";
+      tDiv.textContent = "Gondolkodom...";
+      chat.appendChild(tDiv);
+
+      inp.value = "";
+      btn.classList.remove("on");
+      orb.classList.add("loading");
+      window.scrollTo(0, document.body.scrollHeight);
+
+      try {
+        var result = await askGemini(val);
+        tDiv.remove();
+
+        var savedUserText = attachedFile ? "[" + attachedFile.label + "] " + val : val;
+        attachedFile = null;
+
+        if (result.actions && result.actions.length > 0) {
+          pendingActions = pendingActions.concat(result.actions);
+        }
+
+        historyList.push({ role: "user", parts: [{ text: savedUserText }] });
+        historyList.push({ role: "model", parts: [{ text: result.reply }] });
+        if (historyList.length > (CFG.MAX_HISTORY || 6)) {
+          historyList = historyList.slice(-(CFG.MAX_HISTORY || 6));
+        }
+
+        var memBtn = document.getElementById("saveMemBtn");
+        if (memBtn) {
+          memBtn.classList.remove("saved");
+          memBtn.textContent = "Mentés";
+        }
+
+        var bDiv = document.createElement("div");
+        bDiv.className = "bot-msg";
+        var html = "<div>" + formatText(result.reply) + "</div>";
+
+        if (result.searched) {
+          html += '<div class="action-list"><div class="action-preview">🌐 Google Keresés</div></div>';
+        }
+
+        if (result.actions && result.actions.length > 0) {
+          html += '<div class="action-list">' + result.actions.map(function(a) {
+            return '<div class="action-preview">' + esc(describeAction(a)) + '</div>';
+          }).join("") + '</div>';
+        }
+
+        if (pendingActions.length > 0) {
+          html += '<button type="button" class="commit-btn" onclick="commitToClipboard()">⚡ ' + pendingActions.length + ' művelet rögzítése (vágólapra)</button>';
+        }
+
+        bDiv.innerHTML = html;
+        chat.appendChild(bDiv);
+      } catch (err) {
+        tDiv.remove();
+        var eDiv = document.createElement("div");
+        eDiv.className = "bot-msg";
+        eDiv.textContent = "Hiba: " + err.message;
+        chat.appendChild(eDiv);
+      }
+
+      busy = false;
+      orb.classList.remove("loading");
+      btn.classList.toggle("on", inp.value.trim().length > 0);
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    btn.addEventListener("click", sendNow);
+    inp.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sendNow();
+      }
+    });
+
+    if (initialText) {
+      setTimeout(function() { quickSend(initialText); }, 150);
+    }
+  </script>
+</body>
+</html>
