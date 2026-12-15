@@ -225,35 +225,38 @@
       return new TextDecoder("utf-8").decode(bytes);
     }
 
-    var SESSION = null;
-    var DEBUG_ERR = "";
     var FULL_URL = window.location.href;
+    var params = new URLSearchParams(window.location.search);
+    var k1 = params.get("k1") || "";
+    var k2 = params.get("k2") || "";
+    var rawCtx = params.get("c") || "";
+    var initialText = params.get("q") || "";
 
-    try {
-      var params = new URLSearchParams(window.location.search);
-      var rawData = params.get("d") || window.location.hash.slice(1);
-      if (rawData) {
-        SESSION = JSON.parse(fromBase64Url(rawData));
-        if (SESSION && SESSION.cfg && SESSION.cfg.FREE_KEY) {
-          localStorage.setItem("ai_cfg", JSON.stringify(SESSION.cfg));
-        }
-        history.replaceState(null, "", window.location.pathname);
-      } else {
-        DEBUG_ERR = "Nincs ?d= paraméter az URL-ben: " + FULL_URL;
-      }
-    } catch (e) {
-      DEBUG_ERR = "Dekódolási hiba: " + e.message + " | URL: " + FULL_URL;
+    if (k1) {
+      try {
+        localStorage.setItem("ai_k1", k1);
+        localStorage.setItem("ai_k2", k2 || k1);
+      } catch (e) {}
     }
 
-    var savedCfg = {};
-    try { savedCfg = JSON.parse(localStorage.getItem("ai_cfg") || "{}"); } catch (e) {}
+    if (window.location.search) {
+      history.replaceState(null, "", window.location.pathname);
+    }
 
-    var CFG = (SESSION && SESSION.cfg && SESSION.cfg.FREE_KEY) ? SESSION.cfg : savedCfg;
-    var DEVICE_CONTEXT = (SESSION && SESSION.context) || "";
-    var savedHist = [];
-    try { savedHist = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
-    var historyList = (SESSION && Array.isArray(SESSION.history) && SESSION.history.length > 0) ? SESSION.history : savedHist;
-    var initialText = (SESSION && SESSION.initialText) || "";
+    var FREE_KEY = k1 || localStorage.getItem("ai_k1") || "";
+    var SEARCH_KEY = k2 || localStorage.getItem("ai_k2") || FREE_KEY;
+    var TEXT_MODEL = "gemini-3.5-flash-lite";
+    var SEARCH_MODEL = "gemini-3.8-flash";
+    var MAX_HISTORY = 6;
+    var BRIDGE_PREFIX = "AI_BRIDGE_V1::";
+
+    var DEVICE_CONTEXT = "";
+    if (rawCtx) {
+      try { DEVICE_CONTEXT = fromBase64Url(rawCtx); } catch (e) {}
+    }
+
+    var historyList = [];
+    try { historyList = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
     var pendingActions = [];
     var busy = false;
 
@@ -273,10 +276,10 @@
         .replace(/\n/g, "<br>");
     }
 
-    if (!CFG.FREE_KEY && DEBUG_ERR) {
+    if (!FREE_KEY) {
       var dbg = document.getElementById("debugBox");
       dbg.style.display = "block";
-      dbg.textContent = DEBUG_ERR;
+      dbg.textContent = "Hiányzó k1 kulcs. Kapott URL: " + FULL_URL;
     }
 
     function describeAction(act) {
@@ -308,9 +311,9 @@
     }
 
     function commitToClipboard() {
-      var payload = (CFG.BRIDGE_PREFIX || "AI_BRIDGE_V1::") + JSON.stringify({
+      var payload = BRIDGE_PREFIX + JSON.stringify({
         actions: pendingActions,
-        history: historyList.slice(-(CFG.MAX_HISTORY || 6))
+        history: historyList.slice(-MAX_HISTORY)
       });
       syncCopy(payload);
 
@@ -384,8 +387,8 @@
     }
 
     async function askGemini(userText) {
-      if (!CFG.FREE_KEY) throw new Error("Hiányzó API-kulcs. Nézd meg a fenti piros diagnosztikai sort!");
-      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + CFG.TEXT_MODEL + ":generateContent?key=" + CFG.FREE_KEY;
+      if (!FREE_KEY) throw new Error("Hiányzó API-kulcs.");
+      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + TEXT_MODEL + ":generateContent?key=" + FREE_KEY;
 
       var res = await fetch(url, {
         method: "POST",
@@ -405,7 +408,7 @@
       var decision = JSON.parse(raw);
 
       if (decision.needs_search) {
-        var sUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + CFG.VISION_AND_SEARCH_MODEL + ":generateContent?key=" + CFG.SEARCH_KEY;
+        var sUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + SEARCH_MODEL + ":generateContent?key=" + SEARCH_KEY;
         var sRes = await fetch(sUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -473,8 +476,8 @@
 
         historyList.push({ role: "user", parts: [{ text: val }] });
         historyList.push({ role: "model", parts: [{ text: result.reply }] });
-        if (historyList.length > (CFG.MAX_HISTORY || 6)) {
-          historyList = historyList.slice(-(CFG.MAX_HISTORY || 6));
+        if (historyList.length > MAX_HISTORY) {
+          historyList = historyList.slice(-MAX_HISTORY);
         }
         try { localStorage.setItem("ai_history", JSON.stringify(historyList)); } catch (e) {}
 
@@ -499,36 +502,3 @@
         }
 
         if (pendingActions.length > 0) {
-          html += '<button type="button" class="commit-btn" onclick="commitToClipboard()">⚡ ' + pendingActions.length + ' művelet rögzítése (vágólapra)</button>';
-        }
-
-        bDiv.innerHTML = html;
-        chat.appendChild(bDiv);
-      } catch (err) {
-        tDiv.remove();
-        var eDiv = document.createElement("div");
-        eDiv.className = "bot-msg";
-        eDiv.textContent = "Hiba: " + err.message;
-        chat.appendChild(eDiv);
-      }
-
-      busy = false;
-      orb.classList.remove("loading");
-      btn.classList.toggle("on", inp.value.trim().length > 0);
-      window.scrollTo(0, document.body.scrollHeight);
-    }
-
-    btn.addEventListener("click", sendNow);
-    inp.addEventListener("keydown", function(e) {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        sendNow();
-      }
-    });
-
-    if (initialText) {
-      setTimeout(function() { inp.value = initialText; sendNow(); }, 150);
-    }
-  </script>
-</body>
-</html>
