@@ -7,16 +7,45 @@
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body {
+  html, body {
     margin: 0;
-    padding: 52px 16px 115px 16px;
+    padding: 0;
     min-height: 100vh;
-    background: radial-gradient(circle at top center, #1c1c24 0%, #0a0a0c 100%);
-    color: #f5f5f7;
+    background-color: #050508;
+    color: #ffffff;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
     font-size: 17px;
-    line-height: 1.48;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+  }
+  .bg-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-color: #050508;
+    background-image: url("bg.jpg");
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+  .bg-dim {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: rgba(5, 5, 8, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  #app {
+    position: relative;
+    z-index: 2;
+    padding: 52px 16px 115px 16px;
+    min-height: 100vh;
+    opacity: 0;
+    transition: opacity 0.28s ease-out;
+  }
+  #app.ready {
+    opacity: 1;
   }
   .header {
     display: flex;
@@ -32,39 +61,39 @@
     font-weight: 600;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: #98989d;
+    color: #a1a1aa;
   }
   .ctx-badge {
     font-size: 11px;
     font-weight: 500;
     text-transform: none;
     letter-spacing: 0;
-    color: #6e6e73;
+    color: #71717a;
   }
   .header-actions {
     display: flex;
     gap: 8px;
   }
   .pill-btn {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #b0b0b8;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    color: #d4d4d8;
     font-size: 12px;
     padding: 5px 10px;
     border-radius: 12px;
     font-family: inherit;
   }
   .pill-btn.saved {
-    background: rgba(48, 209, 88, 0.2);
-    border-color: rgba(48, 209, 88, 0.5);
+    background: rgba(48, 209, 88, 0.18);
+    border-color: rgba(48, 209, 88, 0.45);
     color: #30d158;
   }
   .orb {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: linear-gradient(135deg, #5e5ce6, #bf5af2, #ff375f);
-    box-shadow: 0 0 10px rgba(191, 90, 242, 0.7);
+    box-shadow: 0 0 10px rgba(191, 90, 242, 0.65);
   }
   .orb.loading { animation: pulse 0.7s infinite alternate; }
   @keyframes pulse {
@@ -95,7 +124,8 @@
   }
   .user-msg {
     align-self: flex-end;
-    background: rgba(255, 255, 255, 0.13);
+    background: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     color: #ffffff;
     padding: 10px 14px;
     border-radius: 18px 18px 4px 18px;
@@ -108,13 +138,29 @@
     font-size: 17px;
     width: 100%;
   }
-  .bot-msg strong { font-weight: 600; }
+  @keyframes revealTopDown {
+    from {
+      opacity: 0;
+      clip-path: inset(0 0 100% 0);
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      clip-path: inset(0 0 0% 0);
+      transform: translateY(0);
+    }
+  }
+  .reveal-down {
+    animation: revealTopDown 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .bot-msg strong { font-weight: 600; color: #ffffff; }
   code {
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.1);
     padding: 2px 6px;
     border-radius: 6px;
     font-family: "SF Mono", monospace;
     font-size: 14px;
+    color: #f4f4f5;
   }
   .action-list {
     display: flex;
@@ -123,36 +169,36 @@
     margin-top: 10px;
   }
   .action-preview {
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.11);
     border-radius: 14px;
     padding: 10px 14px;
     font-size: 15px;
-    color: #e5e5ea;
+    color: #f4f4f5;
   }
   .commit-btn {
     margin-top: 12px;
     width: 100%;
     padding: 13px 16px;
     border-radius: 16px;
-    border: 1px solid rgba(191, 90, 242, 0.55);
-    background: linear-gradient(135deg, rgba(94, 92, 230, 0.35), rgba(191, 90, 242, 0.35));
+    border: 1px solid rgba(191, 90, 242, 0.5);
+    background: linear-gradient(135deg, rgba(94, 92, 230, 0.32), rgba(191, 90, 242, 0.32));
     color: #ffffff;
     font-size: 15px;
     font-weight: 600;
     font-family: inherit;
     text-align: center;
-    box-shadow: 0 4px 16px rgba(94, 92, 230, 0.25);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   }
   .commit-btn.committed {
-    border-color: rgba(48, 209, 88, 0.6);
-    background: rgba(48, 209, 88, 0.22);
+    border-color: rgba(48, 209, 88, 0.55);
+    background: rgba(48, 209, 88, 0.2);
     color: #30d158;
     box-shadow: none;
   }
   .commit-btn.failed {
-    border-color: rgba(255, 69, 58, 0.6);
-    background: rgba(255, 69, 58, 0.22);
+    border-color: rgba(255, 69, 58, 0.55);
+    background: rgba(255, 69, 58, 0.2);
     color: #ff9f9a;
     box-shadow: none;
   }
@@ -162,9 +208,9 @@
     height: 46px;
     padding: 10px 12px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    background: rgba(0, 0, 0, 0.45);
-    color: #f5f5f7;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(0, 0, 0, 0.65);
+    color: #ffffff;
     font-family: "SF Mono", monospace;
     font-size: 16px;
   }
@@ -178,18 +224,19 @@
     left: 0;
     right: 0;
     bottom: 0;
+    z-index: 3;
     padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
-    background: rgba(14, 14, 18, 0.92);
+    background: rgba(5, 5, 8, 0.85);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
   .input-pill {
     display: flex;
     align-items: center;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.09);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 24px;
     padding: 6px 6px 6px 16px;
   }
@@ -202,7 +249,7 @@
     font-size: 16px;
     font-family: inherit;
   }
-  .input-pill input::placeholder { color: #8e8e93; }
+  .input-pill input::placeholder { color: #71717a; }
   .send-btn {
     border: none;
     display: flex;
@@ -222,16 +269,21 @@
 </style>
 </head>
 <body>
-  <div class="header">
-    <div class="header-left"><span id="orb" class="orb"></span> Asszisztens <span id="ctxBadge" class="ctx-badge"></span></div>
-    <div class="header-actions">
-      <button id="saveMemBtn" type="button" class="pill-btn" onclick="commitToClipboard()">Mentés</button>
-      <button type="button" class="pill-btn" onclick="resetChat()">Új chat</button>
+  <div class="bg-layer"></div>
+  <div class="bg-dim"></div>
+
+  <div id="app">
+    <div class="header">
+      <div class="header-left"><span id="orb" class="orb"></span> Asszisztens <span id="ctxBadge" class="ctx-badge"></span></div>
+      <div class="header-actions">
+        <button id="saveMemBtn" type="button" class="pill-btn" onclick="commitToClipboard()">Mentés</button>
+        <button type="button" class="pill-btn" onclick="resetChat()">Új chat</button>
+      </div>
     </div>
+    <div id="debugBox" class="debug-box"></div>
+    <div id="welcome" class="welcome">Miben segíthetek?</div>
+    <div id="chat"></div>
   </div>
-  <div id="debugBox" class="debug-box"></div>
-  <div id="welcome" class="welcome">Miben segíthetek?</div>
-  <div id="chat"></div>
 
   <div class="input-dock">
     <div class="input-pill">
@@ -325,6 +377,10 @@
       if (act.type === "create_calendar") return "📅 Naptárba: " + act.title + " (" + (act.start_iso || "").slice(0, 16).replace("T", " ") + ")";
       if (act.type === "delete_calendar") return "🗑️ Naptárból törlés: " + act.title;
       if (act.type === "create_reminder") return "✅ Emlékeztető: " + act.title + (act.start_iso ? " (" + act.start_iso.slice(11, 16) + ")" : "");
+      if (act.type === "create_location_reminder") {
+        var dir = act.proximity === "leaving" ? "távozáskor" : "érkezéskor";
+        return "📍 Hely emlékeztető: " + act.title + " (" + (act.place || "") + " - " + dir + ")";
+      }
       if (act.type === "complete_reminder") return "☑️ Kipipálás: " + act.title;
       if (act.type === "delete_reminder") return "🗑️ Emlékeztető törlés: " + act.title;
       if (act.type === "navigate") return "🧭 Navigáció: " + act.destination;
@@ -410,8 +466,28 @@
         div.innerHTML = formatText(txt);
         chat.appendChild(div);
       });
-      setTimeout(function() { window.scrollTo(0, document.body.scrollHeight); }, 60);
     }
+
+    // Felület megjelenítése csak teljes betöltés után
+    function showUI() {
+      var appEl = document.getElementById("app");
+      if (appEl) appEl.classList.add("ready");
+      if (historyList.length > 0) {
+        setTimeout(function() { window.scrollTo(0, document.body.scrollHeight); }, 40);
+      }
+    }
+
+    var bgProbe = new Image();
+    var revealed = false;
+    function revealOnce() {
+      if (revealed) return;
+      revealed = true;
+      requestAnimationFrame(showUI);
+    }
+    bgProbe.onload = revealOnce;
+    bgProbe.onerror = revealOnce;
+    bgProbe.src = "bg.jpg";
+    setTimeout(revealOnce, 180);
 
     function getLocalIsoString() {
       var now = new Date();
@@ -433,12 +509,14 @@
         DEVICE_CONTEXT ? DEVICE_CONTEXT : "(Üres lista — nincs közelgő naptárbejegyzés vagy nyitott emlékeztető.)",
         "",
         "FELADATOD:",
-        '1. Ha a felhasználó a naptáráról vagy emlékeztetőiről kérdez, válaszolj közvetlenül a fenti adatokból ("actions": []). Ha a fenti lista üres, mondd meg, hogy jelenleg nincs rögzített tétel (soha ne mondd, hogy nem férsz hozzá!).',
-        '2. Ha emlékeztetőt ("emlékeztess..."), naptárbejegyzést, törlést, kipipálást, hívást, ébresztőt vagy navigációt kér, KÖTELEZŐ betenni az objektumot az "actions" tömbbe!',
-        '3. TILOS üres "actions": [] tömbbel azt válaszolni, hogy beállítottál vagy létrehoztál valamit — a telefon CSAK az "actions" tömbben lévő elemeket hajtja végre!',
+        '1. Ha a felhasználó a naptáráról vagy emlékeztetőiről kérdez, válaszolj közvetlenül a fenti adatokból ("actions": []). Ha a fenti lista üres, mondd meg, hogy jelenleg nincs rögzített tétel.',
+        '2. Ha HELYALAPÚ emlékeztetőt kér ("amikor hazaérek", "ha beérek a munkahelyre", "amikor elindulok otthonról"), KÖTELEZŐ a "create_location_reminder" típust használni!',
+        '3. Ha IDŐALAPÚ emlékeztetőt, naptárbejegyzést, törlést, kipipálást, hívást, ébresztőt vagy navigációt kér, KÖTELEZŐ betenni a megfelelő objektumot az "actions" tömbbe!',
+        '4. TILOS üres "actions": [] tömbbel azt válaszolni, hogy beállítottál vagy létrehoztál valamit — a telefon CSAK az "actions" tömbben lévő elemeket hajtja végre!',
         "",
-        "PÉLDA EMLÉKEZTETŐRE:",
-        '{"needs_search": false, "search_query": "", "actions": [{"type": "create_reminder", "title": "Vízivás", "start_iso": "' + localIso + '"}], "reply": "Rögzítem az emlékeztetőt."}',
+        "PÉLDÁK:",
+        'Időalapú: {"needs_search": false, "search_query": "", "actions": [{"type": "create_reminder", "title": "Vízivás", "start_iso": "' + localIso + '"}], "reply": "Rögzítem az emlékeztetőt."}',
+        'Helyalapú: {"needs_search": false, "search_query": "", "actions": [{"type": "create_location_reminder", "title": "Igyak vizet", "place": "haza", "proximity": "arriving"}], "reply": "Rögzítem, hogy amint hazaérsz, emlékeztessen."}',
         "",
         "VÁLASZFORMÁTUM (kizárólag érvényes JSON):",
         "{",
@@ -446,10 +524,12 @@
         '  "search_query": "keresőkifejezés ha needs_search true, különben üres",',
         '  "actions": [',
         "    {",
-        '      "type": "create_calendar" | "delete_calendar" | "create_reminder" | "complete_reminder" | "delete_reminder" | "navigate" | "spotify" | "call" | "set_alarm" | "delete_alarm" | "note",',
+        '      "type": "create_calendar" | "delete_calendar" | "create_reminder" | "create_location_reminder" | "complete_reminder" | "delete_reminder" | "navigate" | "spotify" | "call" | "set_alarm" | "delete_alarm" | "note",',
         '      "title": "pontos cím",',
-        '      "start_iso": "YYYY-MM-DDTHH:mm:ss+01:00 (a fenti helyi időből kiszámolva, ugyanezzel az időzónával)",',
+        '      "start_iso": "YYYY-MM-DDTHH:mm:ss+01:00 (időalapú műveletnél)",',
         '      "end_iso": "opcionális befejezés ISO",',
+        '      "place": "mentett hely kulcsa (pl. haza, munka, egyetem) vagy pontos cím (helyalapú emlékeztetőnél)",',
+        '      "proximity": "arriving" | "leaving",',
         '      "notes": "részletek vagy jegyzet",',
         '      "app": "waze" | "google_maps" | "apple_maps",',
         '      "destination": "célállomás neve vagy címe",',
@@ -572,7 +652,7 @@
         }
 
         var bDiv = document.createElement("div");
-        bDiv.className = "bot-msg";
+        bDiv.className = "bot-msg reveal-down";
         var html = "<div>" + formatText(result.reply) + "</div>";
 
         if (result.searched) {
@@ -594,7 +674,7 @@
       } catch (err) {
         tDiv.remove();
         var eDiv = document.createElement("div");
-        eDiv.className = "bot-msg";
+        eDiv.className = "bot-msg reveal-down";
         eDiv.textContent = "Hiba: " + err.message;
         chat.appendChild(eDiv);
       }
