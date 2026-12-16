@@ -197,18 +197,25 @@
     text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
   }
   @keyframes revealSmooth {
-    from {
+    0% {
       opacity: 0;
-      transform: translate3d(0, 10px, 0);
+      -webkit-clip-path: inset(0px -16px 100% -16px);
+      clip-path: inset(0px -16px 100% -16px);
+      transform: translate3d(0, -12px, 0);
     }
-    to {
+    18% {
       opacity: 1;
+    }
+    100% {
+      opacity: 1;
+      -webkit-clip-path: inset(-12px -16px -24px -16px);
+      clip-path: inset(-12px -16px -24px -16px);
       transform: translate3d(0, 0, 0);
     }
   }
   .reveal-down {
-    animation: revealSmooth 0.42s var(--ios-spring) forwards;
-    will-change: transform, opacity;
+    animation: revealSmooth 0.72s cubic-bezier(0.05, 0.85, 0.25, 1) forwards;
+    will-change: clip-path, transform, opacity;
   }
   .bot-msg strong { font-weight: 600; color: #ffffff; }
   code {
