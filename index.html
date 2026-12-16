@@ -196,10 +196,6 @@
     width: 100%;
     text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
   }
-  @keyframes fadeInBrisk {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
   @keyframes fadeInWhole {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -994,12 +990,16 @@
       if (bDiv) {
         var rect = bDiv.getBoundingClientRect();
         if (rect.bottom > window.innerHeight - 95) {
-          window.scrollBy({
-            top: Math.min(rect.bottom - (window.innerHeight - 95), rect.top - 70),
-            behavior: "smooth"
-          });
+          var delta = Math.min(rect.bottom - (window.innerHeight - 95), rect.top - 70);
+          if (delta > 0) {
+            window.scrollBy({
+              top: delta,
+              behavior: "smooth"
+            });
+          }
         }
       }
+    }
 
     btn.addEventListener("click", sendNow);
     inp.addEventListener("keydown", function(e) {
