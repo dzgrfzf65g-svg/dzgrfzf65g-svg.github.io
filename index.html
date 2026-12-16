@@ -199,22 +199,23 @@
   @keyframes revealSmooth {
     0% {
       opacity: 0;
-      -webkit-clip-path: inset(0px -16px 100% -16px);
-      clip-path: inset(0px -16px 100% -16px);
-      transform: translate3d(0, -12px, 0);
+      -webkit-clip-path: inset(0% 0% 100% 0%);
+      clip-path: inset(0% 0% 100% 0%);
+      transform: translate3d(0, -14px, 0);
     }
-    18% {
+    15% {
       opacity: 1;
     }
     100% {
       opacity: 1;
-      -webkit-clip-path: inset(-12px -16px -24px -16px);
-      clip-path: inset(-12px -16px -24px -16px);
+      -webkit-clip-path: inset(0% 0% 0% 0%);
+      clip-path: inset(0% 0% 0% 0%);
       transform: translate3d(0, 0, 0);
     }
   }
   .reveal-down {
-    animation: revealSmooth 0.72s cubic-bezier(0.05, 0.85, 0.25, 1) forwards;
+    padding-bottom: 16px;
+    animation: revealSmooth 0.85s cubic-bezier(0.14, 0.9, 0.28, 1) forwards;
     will-change: clip-path, transform, opacity;
   }
   .bot-msg strong { font-weight: 600; color: #ffffff; }
