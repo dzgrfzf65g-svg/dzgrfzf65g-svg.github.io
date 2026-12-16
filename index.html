@@ -200,22 +200,19 @@
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  @keyframes floatDownInvSq {
-    0% {
-      opacity: 0;
-      transform: translate3d(0, -18px, 0);
-    }
-    15% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
+  @keyframes fadeInWhole {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes driftDownInvSq {
+    from { transform: translate3d(0, -26px, 0); }
+    to { transform: translate3d(0, 0, 0); }
   }
   .reveal-down {
     padding-bottom: 16px;
-    animation: floatDownInvSq 1.2s cubic-bezier(0.16, 0.85, 0.34, 1) forwards;
+    animation:
+      fadeInWhole 0.28s ease-out forwards,
+      driftDownInvSq 1.35s cubic-bezier(0.08, 0.72, 0.22, 1) forwards;
     will-change: transform, opacity;
   }
   .bot-msg strong { font-weight: 600; color: #ffffff; }
@@ -994,8 +991,15 @@
       busy = false;
       orb.classList.remove("loading");
       updateSendBtn();
-      scrollToBottom(true);
-    }
+      if (bDiv) {
+        var rect = bDiv.getBoundingClientRect();
+        if (rect.bottom > window.innerHeight - 95) {
+          window.scrollBy({
+            top: Math.min(rect.bottom - (window.innerHeight - 95), rect.top - 70),
+            behavior: "smooth"
+          });
+        }
+      }
 
     btn.addEventListener("click", sendNow);
     inp.addEventListener("keydown", function(e) {
