@@ -33,25 +33,18 @@
     inset: 0;
     z-index: 0;
     background-color: #050508;
+    background-image: url("bg.JPEG");
     background-position: center;
     background-size: cover;
     background-repeat: no-repeat;
-    opacity: 0;
-    transform: scale(1.03);
-    transition: opacity 0.65s var(--ios-sheet), transform 0.85s var(--ios-spring);
-    will-change: opacity, transform;
-  }
-  .bg-layer.loaded {
-    opacity: 1;
-    transform: scale(1);
   }
   .bg-dim {
     position: fixed;
     inset: 0;
     z-index: 1;
-    background: rgba(5, 5, 8, 0.48);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: rgba(5, 5, 8, 0.28);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
   #app {
     position: relative;
@@ -80,23 +73,26 @@
     font-weight: 600;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: #a1a1aa;
+    color: #d4d4d8;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
   }
   .ctx-badge {
     font-size: 11px;
     font-weight: 500;
     text-transform: none;
     letter-spacing: 0;
-    color: #71717a;
+    color: #a1a1aa;
   }
   .header-actions {
     display: flex;
     gap: 8px;
   }
   .pill-btn {
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    color: #d4d4d8;
+    background: rgba(15, 15, 20, 0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #e4e4e7;
     font-size: 12px;
     padding: 5px 10px;
     border-radius: 12px;
@@ -107,8 +103,8 @@
     transform: scale(0.93);
   }
   .pill-btn.saved {
-    background: rgba(48, 209, 88, 0.18);
-    border-color: rgba(48, 209, 88, 0.45);
+    background: rgba(48, 209, 88, 0.22);
+    border-color: rgba(48, 209, 88, 0.5);
     color: #30d158;
   }
   .orb {
@@ -139,12 +135,13 @@
     font-weight: 600;
     color: #ffffff;
     margin-bottom: 12px;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
     transition: opacity 0.25s ease;
   }
   .debug-box {
     display: none;
-    background: rgba(255, 69, 58, 0.14);
-    border: 1px solid rgba(255, 69, 58, 0.45);
+    background: rgba(255, 69, 58, 0.22);
+    border: 1px solid rgba(255, 69, 58, 0.55);
     color: #ff9f9a;
     padding: 10px 12px;
     border-radius: 12px;
@@ -169,8 +166,10 @@
   }
   .user-msg {
     align-self: flex-end;
-    background: rgba(255, 255, 255, 0.11);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(20, 20, 28, 0.58);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     color: #ffffff;
     padding: 10px 14px;
     border-radius: 18px 18px 4px 18px;
@@ -185,6 +184,7 @@
     color: #ffffff;
     font-size: 17px;
     width: 100%;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
   }
   @keyframes revealSmooth {
     from {
@@ -202,7 +202,7 @@
   }
   .bot-msg strong { font-weight: 600; color: #ffffff; }
   code {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.45);
     padding: 2px 6px;
     border-radius: 6px;
     font-family: "SF Mono", monospace;
@@ -216,8 +216,10 @@
     margin-top: 10px;
   }
   .action-preview {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(15, 15, 22, 0.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 14px;
     padding: 10px 14px;
     font-size: 15px;
@@ -228,8 +230,10 @@
     width: 100%;
     padding: 13px 16px;
     border-radius: 16px;
-    border: 1px solid rgba(191, 90, 242, 0.5);
-    background: linear-gradient(135deg, rgba(94, 92, 230, 0.32), rgba(191, 90, 242, 0.32));
+    border: 1px solid rgba(191, 90, 242, 0.55);
+    background: linear-gradient(135deg, rgba(94, 92, 230, 0.45), rgba(191, 90, 242, 0.45));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     color: #ffffff;
     font-size: 15px;
     font-weight: 600;
@@ -243,13 +247,13 @@
   }
   .commit-btn.committed {
     border-color: rgba(48, 209, 88, 0.55);
-    background: rgba(48, 209, 88, 0.2);
+    background: rgba(48, 209, 88, 0.25);
     color: #30d158;
     box-shadow: none;
   }
   .commit-btn.failed {
     border-color: rgba(255, 69, 58, 0.55);
-    background: rgba(255, 69, 58, 0.2);
+    background: rgba(255, 69, 58, 0.25);
     color: #ff9f9a;
     box-shadow: none;
   }
@@ -270,7 +274,7 @@
     50% { opacity: 0.95; }
   }
   .typing {
-    color: #8e8e93;
+    color: #d4d4d8;
     font-size: 15px;
     font-style: italic;
     animation: typingPulse 1.4s ease-in-out infinite;
@@ -282,24 +286,24 @@
     bottom: 0;
     z-index: 3;
     padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
-    background: rgba(5, 5, 8, 0.85);
+    background: rgba(5, 5, 8, 0.65);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
   .input-pill {
     display: flex;
     align-items: center;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 24px;
     padding: 6px 6px 6px 16px;
     transition: border-color 0.25s ease, background 0.25s ease;
   }
   .input-pill:focus-within {
-    border-color: rgba(255, 255, 255, 0.26);
-    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.14);
   }
   .input-pill input {
     flex: 1;
@@ -310,7 +314,7 @@
     font-size: 16px;
     font-family: inherit;
   }
-  .input-pill input::placeholder { color: #71717a; }
+  .input-pill input::placeholder { color: #a1a1aa; }
   .send-btn {
     border: none;
     display: flex;
@@ -543,7 +547,6 @@
       });
     }
 
-    // Felület megjelenítése csak teljes betöltés után
     function showUI() {
       var appEl = document.getElementById("app");
       if (appEl) appEl.classList.add("ready");
@@ -562,17 +565,7 @@
       requestAnimationFrame(showUI);
     }
 
-    bgProbe.onload = function() {
-      var layer = document.querySelector(".bg-layer");
-      if (layer) {
-        layer.style.backgroundImage = 'url("' + BG_FILE + '")';
-        requestAnimationFrame(function() {
-          layer.classList.add("loaded");
-        });
-      }
-      revealOnce();
-    };
-
+    bgProbe.onload = revealOnce;
     bgProbe.onerror = function() {
       var dbg = document.getElementById("debugBox");
       if (dbg) {
@@ -581,7 +574,6 @@
       }
       revealOnce();
     };
-
     bgProbe.src = BG_FILE;
     setTimeout(revealOnce, 180);
 
