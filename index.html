@@ -49,7 +49,7 @@
   #app {
     position: relative;
     z-index: 2;
-    padding: 52px 16px 115px 16px;
+    padding: 52px 16px 130px 16px;
     min-height: 100vh;
     opacity: 0;
     transform: translate3d(0, 8px, 0);
@@ -179,6 +179,16 @@
     animation: userBubbleIn 0.36s var(--ios-spring) forwards;
     will-change: transform, opacity;
   }
+  .file-tag {
+    display: inline-block;
+    font-size: 12px;
+    color: #e9d5ff;
+    background: rgba(191, 90, 242, 0.25);
+    border: 1px solid rgba(191, 90, 242, 0.45);
+    padding: 2px 8px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+  }
   .bot-msg {
     align-self: flex-start;
     color: #ffffff;
@@ -291,6 +301,28 @@
     -webkit-backdrop-filter: blur(20px);
     border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
+  .file-preview-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(25, 25, 36, 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(191, 90, 242, 0.45);
+    color: #f4f4f5;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    margin-bottom: 8px;
+  }
+  .file-clear-btn {
+    background: none;
+    border: none;
+    color: #ff9f9a;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 0 4px;
+  }
   .input-pill {
     display: flex;
     align-items: center;
@@ -298,15 +330,35 @@
     background: rgba(255, 255, 255, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 24px;
-    padding: 6px 6px 6px 16px;
+    padding: 6px;
     transition: border-color 0.25s ease, background 0.25s ease;
   }
   .input-pill:focus-within {
     border-color: rgba(255, 255, 255, 0.3);
     background: rgba(255, 255, 255, 0.14);
   }
-  .input-pill input {
+  .attach-btn {
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #f4f4f5;
+    font-size: 20px;
+    font-weight: 500;
+    flex-shrink: 0;
+    transition: transform 0.2s var(--ios-spring), background 0.2s ease;
+  }
+  .attach-btn:active {
+    transform: scale(0.88);
+    background: rgba(255, 255, 255, 0.22);
+  }
+  .input-pill input[type="text"] {
     flex: 1;
+    min-width: 0;
     background: transparent;
     border: none;
     outline: none;
@@ -314,7 +366,7 @@
     font-size: 16px;
     font-family: inherit;
   }
-  .input-pill input::placeholder { color: #a1a1aa; }
+  .input-pill input[type="text"]::placeholder { color: #a1a1aa; }
   .send-btn {
     border: none;
     display: flex;
@@ -328,6 +380,7 @@
     font-weight: 700;
     font-size: 17px;
     opacity: 0.35;
+    flex-shrink: 0;
     transform: scale(0.9);
     transition: opacity 0.22s ease, transform 0.25s var(--ios-spring);
   }
@@ -358,8 +411,14 @@
   </div>
 
   <div class="input-dock">
+    <div id="filePreviewBar" class="file-preview-bar">
+      <span id="filePreviewName"></span>
+      <button type="button" class="file-clear-btn" onclick="clearAttachment()">×</button>
+    </div>
     <div class="input-pill">
-      <input id="inp" type="text" enterkeyhint="send" placeholder="Írj valamit..." autocomplete="off">
+      <input id="fileInp" type="file" accept="image/*,application/pdf" style="display:none">
+      <button id="attachBtn" class="attach-btn" type="button" onclick="document.getElementById('fileInp').click()">+</button>
+      <input id="inp" type="text" enterkeyhint="send" placeholder="Írj vagy csatolj fájlt..." autocomplete="off">
       <button id="btn" class="send-btn" type="button">↑</button>
     </div>
   </div>
@@ -389,7 +448,7 @@
           FREE_KEY: k1,
           SEARCH_KEY: k2 || k1,
           TEXT_MODEL: "gemini-3.5-flash-lite",
-          VISION_AND_SEARCH_MODEL: "gemini-3.8-flash",
+          PRO_MODEL: "gemini-3.8-flash",
           MAX_HISTORY: 6,
           BRIDGE_PREFIX: "AI_BRIDGE_V1::"
         };
@@ -416,9 +475,11 @@
     var historyList = [];
     try { historyList = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
     var pendingActions = [];
+    var attachedFile = null;
     var busy = false;
 
     var inp = document.getElementById("inp");
+    var fileInp = document.getElementById("fileInp");
     var btn = document.getElementById("btn");
     var chat = document.getElementById("chat");
     var orb = document.getElementById("orb");
@@ -427,6 +488,88 @@
     if (badge) {
       badge.textContent = DEVICE_CONTEXT ? "• ctx OK" : "• nincs ctx";
     }
+
+    function updateSendBtn() {
+      btn.classList.toggle("on", !busy && (inp.value.trim().length > 0 || attachedFile !== null));
+    }
+
+    function clearAttachment() {
+      attachedFile = null;
+      fileInp.value = "";
+      document.getElementById("filePreviewBar").style.display = "none";
+      updateSendBtn();
+    }
+
+    function compressImage(file) {
+      return new Promise(function(resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          var img = new Image();
+          img.onload = function() {
+            var maxDim = 1600;
+            var w = img.width;
+            var h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            var canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+            resolve({
+              name: file.name,
+              mimeType: "image/jpeg",
+              base64: dataUrl.split(",")[1]
+            });
+          };
+          img.onerror = function() { reject(new Error("Kép feldolgozási hiba")); };
+          img.src = e.target.result;
+        };
+        reader.onerror = function() { reject(new Error("Fájl olvasási hiba")); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readPdfBase64(file) {
+      return new Promise(function(resolve, reject) {
+        if (file.size > 15 * 1024 * 1024) {
+          reject(new Error("A PDF nagyobb mint 15 MB."));
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          resolve({
+            name: file.name,
+            mimeType: "application/pdf",
+            base64: e.target.result.split(",")[1]
+          });
+        };
+        reader.onerror = function() { reject(new Error("PDF olvasási hiba")); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    fileInp.addEventListener("change", async function() {
+      var file = fileInp.files && fileInp.files[0];
+      if (!file) return;
+      try {
+        document.getElementById("filePreviewName").textContent = "⏳ Feldolgozás: " + file.name;
+        document.getElementById("filePreviewBar").style.display = "flex";
+        if (file.type === "application/pdf") {
+          attachedFile = await readPdfBase64(file);
+        } else {
+          attachedFile = await compressImage(file);
+        }
+        document.getElementById("filePreviewName").textContent = "📎 " + attachedFile.name;
+        updateSendBtn();
+      } catch (err) {
+        clearAttachment();
+        alert(err.message);
+      }
+    });
 
     function esc(s) {
       return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -453,25 +596,25 @@
     }
 
     function describeAction(act) {
-      if (act.type === "create_calendar") return "📅 Naptárba: " + act.title + " (" + (act.start_iso || "").slice(0, 16).replace("T", " ") + ")";
-      if (act.type === "delete_calendar") return "🗑️ Naptárból törlés: " + act.title;
-      if (act.type === "create_reminder") return "✅ Emlékeztető: " + act.title + (act.start_iso ? " (" + act.start_iso.slice(11, 16) + ")" : "");
-      if (act.type === "create_location_reminder") {
+      if (act.index === 1 || act.type === "set_alarm") return "⏰ Ébresztő: " + act.time;
+      if (act.index === 2 || act.type === "delete_alarm") return "🗑️ Ébresztő törlés: " + act.time;
+      if (act.index === 3 || act.type === "create_location_reminder") {
         var dir = act.proximity === "leaving" ? "távozáskor" : "érkezéskor";
         return "📍 Hely emlékeztető: " + act.title + " (" + (act.place || "") + " - " + dir + ")";
       }
-      if (act.type === "complete_reminder") return "☑️ Kipipálás: " + act.title;
-      if (act.type === "delete_reminder") return "🗑️ Emlékeztető törlés: " + act.title;
-      if (act.type === "navigate") return "🧭 Navigáció: " + act.destination;
-      if (act.type === "spotify") return "🎵 Spotify: " + (act.query || "kedvenc lista");
-      if (act.type === "call") return "📞 Hívás: " + (act.contact_name || act.phone_number);
-      if (act.type === "set_alarm") return "⏰ Ébresztő: " + act.time;
-      if (act.type === "delete_alarm") return "🗑️ Ébresztő törlés: " + act.time;
-      if (act.type === "note") return "📋 Vágólapra másolás";
-      return "⚡ Művelet: " + act.type;
+      if (act.index === 4 || act.type === "navigate") return "🧭 Navigáció: " + act.destination;
+      if (act.index === 5 || act.type === "call") return "📞 Hívás: " + (act.contact_name || act.phone_number);
+      if (act.index === 6 || act.type === "spotify") return "🎵 Spotify: " + (act.query || "kedvenc lista");
+      if (act.index === 7 || act.type === "create_calendar") return "📅 Naptárba: " + act.title + " (" + (act.start_iso || "").slice(0, 16).replace("T", " ") + ")";
+      if (act.index === 8 || act.type === "delete_calendar") return "🗑️ Naptárból törlés: " + act.title;
+      if (act.index === 9 || act.type === "create_reminder") return "✅ Emlékeztető: " + act.title + (act.start_iso ? " (" + act.start_iso.slice(11, 16) + ")" : "");
+      if (act.index === 10 || act.type === "complete_reminder") return "☑️ Kipipálás: " + act.title;
+      if (act.index === 11 || act.type === "delete_reminder") return "🗑️ Emlékeztető törlés: " + act.title;
+      if (act.index === 12 || act.type === "note") return "📋 Vágólapra másolás";
+      return "⚡ Művelet: " + (act.type || act.index);
     }
 
-    function markCopiedState(ok, errMsg) {
+    function markCopiedState(ok) {
       var btns = document.querySelectorAll(".commit-btn");
       btns.forEach(function(b) {
         if (ok) {
@@ -491,7 +634,7 @@
       }
     }
 
-    function fallbackVisibleCopy(payload, errMsg) {
+    function fallbackVisibleCopy(payload) {
       var existing = document.getElementById("fallbackCopyBox");
       if (existing) existing.remove();
 
@@ -513,7 +656,7 @@
         ta.remove();
         markCopiedState(true);
       } else {
-        markCopiedState(false, errMsg);
+        markCopiedState(false);
         scrollToBottom(true);
       }
     }
@@ -527,11 +670,11 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(payload).then(function() {
           markCopiedState(true);
-        }).catch(function(err) {
-          fallbackVisibleCopy(payload, err && err.message);
+        }).catch(function() {
+          fallbackVisibleCopy(payload);
         });
       } else {
-        fallbackVisibleCopy(payload, "Clipboard API nem elérhető");
+        fallbackVisibleCopy(payload);
       }
     }
 
@@ -587,68 +730,110 @@
         sign + pad(tzMin / 60) + ":" + pad(tzMin % 60);
     }
 
-    function buildPrompt() {
+    function buildRouterPrompt() {
       var localIso = getLocalIsoString();
       return [
-        "Te egy gyors, természetes stílusú, magyar nyelvű személyi asszisztens vagy iOS-en.",
+        "Te egy gyors szándékfelismerő router és parancsértelmező vagy egy iOS személyi asszisztensben.",
         "Jelenlegi pontos helyi idő (ISO): " + localIso,
         "",
         "A FELHASZNÁLÓ ESZKÖZÉRŐL BEOLVASOTT ÉLŐ ADATOK:",
         DEVICE_CONTEXT ? DEVICE_CONTEXT : "(Üres lista — nincs közelgő naptárbejegyzés vagy nyitott emlékeztető.)",
         "",
-        "FELADATOD:",
-        '1. Ha a felhasználó a naptáráról vagy emlékeztetőiről kérdez, válaszolj közvetlenül a fenti adatokból ("actions": []). Ha a fenti lista üres, mondd meg, hogy jelenleg nincs rögzített tétel.',
-        '2. Ha HELYALAPÚ emlékeztetőt kér ("amikor hazaérek", "ha beérek a munkahelyre", "amikor elindulok otthonról"), KÖTELEZŐ a "create_location_reminder" típust használni!',
-        '3. Ha IDŐALAPÚ emlékeztetőt, naptárbejegyzést, törlést, kipipálást, hívást, ébresztőt vagy navigációt kér, KÖTELEZŐ betenni a megfelelő objektumot az "actions" tömbbe!',
-        '4. TILOS üres "actions": [] tömbbel azt válaszolni, hogy beállítottál vagy létrehoztál valamit — a telefon CSAK az "actions" tömbben lévő elemeket hajtja végre!',
+        "MŰVELETI INDEXEK (csak konkrét eszközműveletnél):",
+        "  1 = set_alarm (time: 'HH:mm')",
+        "  2 = delete_alarm (time: 'HH:mm' vagy 'all')",
+        "  3 = create_location_reminder (title, place: 'haza'|'munka'|'egyetem'|cím, proximity: 'arriving'|'leaving')",
+        "  4 = navigate (destination, app: 'waze'|'google_maps'|'apple_maps', mode: 'driving'|'walking'|'transit')",
+        "  5 = call (contact_name és/vagy phone_number)",
+        "  6 = spotify (query)",
+        "  7 = create_calendar (title, start_iso, end_iso, notes)",
+        "  8 = delete_calendar (title, start_iso)",
+        "  9 = create_reminder (title, start_iso, notes)",
+        " 10 = complete_reminder (title)",
+        " 11 = delete_reminder (title)",
+        " 12 = note (notes — szöveg vágólapra másolása)",
         "",
-        "PÉLDÁK:",
-        'Időalapú: {"needs_search": false, "search_query": "", "actions": [{"type": "create_reminder", "title": "Vízivás", "start_iso": "' + localIso + '"}], "reply": "Rögzítem az emlékeztetőt."}',
-        'Helyalapú: {"needs_search": false, "search_query": "", "actions": [{"type": "create_location_reminder", "title": "Igyak vizet", "place": "haza", "proximity": "arriving"}], "reply": "Rögzítem, hogy amint hazaérsz, emlékeztessen."}',
+        "DÖNTÉSI SZABÁLYOK:",
+        "A) SZÖVEGES FELADAT, GONDOLKODÁS VAGY KERESÉS -> 'route_to_pro': true",
+        "   - Minden olyan kérésre, ami NEM konkrét telefonos művelet (szövegírás, levél/üzenet fogalmazása, átfogalmazás, fordítás, összefoglalás, elemzés, magyarázat, ötletelés, általános kérdés, vagy friss internetes adat keresése), KÖTELEZŐ 'route_to_pro': true értéket adni!",
+        "   - Ha friss, valós idejű internetes adat kell (időjárás, hírek, árfolyam, nyitvatartás, sporteredmény), állítsd 'needs_search': true értékre és töltsd ki a 'search_query' mezőt. Szövegírásnál/összefoglalásnál 'needs_search': false.",
+        "   - Ha 'route_to_pro': true, hagyd az 'actions' tömböt üresen ([]) és a 'reply' mezőt üresen (\"\"), mert a nagyobb modell fog válaszolni.",
+        "",
+        "B) EGYSZERŰ ADATLEKÉRDEZÉS A FENTI LISTÁBÓL -> 'route_to_pro': false, 'actions': []",
+        "   - Ha csak arra kérdez rá, mi van ma a naptárában vagy milyen emlékeztetői vannak, válaszolj közvetlenül a fenti adatokból.",
+        "",
+        "C) KONKRÉT ESZKÖZMŰVELET (1-12. index) -> 'route_to_pro': false",
+        "   - Tedd be a megfelelő indexű objektumot az 'actions' tömbbe, és írj rövid magyar visszaigazolást a 'reply' mezőbe.",
+        "   - Törlésnél és kipipálásnál a fenti listákból másold ki az elem pontos címét!",
+        "   - TILOS üres 'actions': [] tömbbel azt válaszolni, hogy beállítottál vagy létrehoztál valamit!",
         "",
         "VÁLASZFORMÁTUM (kizárólag érvényes JSON):",
         "{",
+        '  "route_to_pro": boolean,',
         '  "needs_search": boolean,',
         '  "search_query": "keresőkifejezés ha needs_search true, különben üres",',
         '  "actions": [',
         "    {",
-        '      "type": "create_calendar" | "delete_calendar" | "create_reminder" | "create_location_reminder" | "complete_reminder" | "delete_reminder" | "navigate" | "spotify" | "call" | "set_alarm" | "delete_alarm" | "note",',
-        '      "title": "pontos cím",',
-        '      "start_iso": "YYYY-MM-DDTHH:mm:ss+01:00 (időalapú műveletnél)",',
-        '      "end_iso": "opcionális befejezés ISO",',
-        '      "place": "mentett hely kulcsa (pl. haza, munka, egyetem) vagy pontos cím (helyalapú emlékeztetőnél)",',
-        '      "proximity": "arriving" | "leaving",',
-        '      "notes": "részletek vagy jegyzet",',
-        '      "app": "waze" | "google_maps" | "apple_maps",',
-        '      "destination": "célállomás neve vagy címe",',
-        '      "mode": "driving" | "walking" | "transit",',
-        '      "query": "Spotify keresés vagy mentett lista neve",',
-        '      "contact_name": "hívandó személy neve",',
-        '      "phone_number": "telefonszám",',
-        '      "time": "HH:mm formátum ébresztőhöz, vagy all minden ébresztő törléséhez"',
+        '      "index": 1,',
+        '      "type": "set_alarm",',
+        '      "title": "",',
+        '      "start_iso": "",',
+        '      "end_iso": "",',
+        '      "place": "",',
+        '      "proximity": "",',
+        '      "notes": "",',
+        '      "app": "",',
+        '      "destination": "",',
+        '      "mode": "",',
+        '      "query": "",',
+        '      "contact_name": "",',
+        '      "phone_number": "",',
+        '      "time": "07:30"',
         "    }",
         "  ],",
-        '  "reply": "A felhasználónak szánt természetes, rövid magyar válasz"',
-        "}",
-        "",
-        "SZABÁLYOK:",
-        '- Állítsd "needs_search": true értékre KIZÁRÓLAG akkor, ha friss, valós idejű internetes adat kell (időjárás, hírek, árfolyam, nyitvatartás, élő sporteredmények). Ilyenkor "actions": [].',
-        '- Törlésnél és kipipálásnál a fenti listákból másold ki az elem pontos címét a "title" mezőbe!',
-        '- Navigációnál ha a felhasználó nem nevez meg appot, hagyd az "app" mezőt üresen.'
+        '  "reply": ""',
+        "}"
       ].join("\n");
     }
 
-    async function askGemini(userText) {
+    async function askGemini(userText, fileData) {
       if (!CFG.FREE_KEY) throw new Error("Hiányzó API-kulcs. Nézd meg a fenti piros sort!");
-      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + CFG.TEXT_MODEL + ":generateContent?key=" + CFG.FREE_KEY;
+      var proModel = CFG.PRO_MODEL || CFG.VISION_AND_SEARCH_MODEL || "gemini-3.8-flash";
+      var proKey = CFG.SEARCH_KEY || CFG.FREE_KEY;
 
+      // 1. Csatolt kép vagy PDF -> közvetlenül a jobbik modell elemzi
+      if (fileData) {
+        var fUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + proModel + ":generateContent?key=" + proKey;
+        var userParts = [
+          { text: userText || "Elemezd ezt a fájlt és foglald össze a lényegét magyarul!" },
+          { inline_data: { mime_type: fileData.mimeType, data: fileData.base64 } }
+        ];
+        var fRes = await fetch(fUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: buildRouterPrompt() + "\nMegjegyzés: Csatolt fájlt elemzel. Ha a felhasználó csak kérdést tett fel vagy összefoglalást kért, válaszolj részletesen a 'reply' mezőben ('route_to_pro': false, 'actions': [])." }] },
+            contents: historyList.concat([{ role: "user", parts: userParts }]),
+            generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 2500 }
+          })
+        });
+        var fData = await fRes.json();
+        if (fData.error) throw new Error(fData.error.message);
+        var fRaw = ((fData.candidates && fData.candidates[0].content.parts[0].text) || "{}")
+          .replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+        var fDecision = JSON.parse(fRaw);
+        return { reply: fDecision.reply || "Kész.", badge: "📎 Dokumentum elemzés", actions: fDecision.actions || [] };
+      }
+
+      // 2. Gyors Router döntés
+      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + CFG.TEXT_MODEL + ":generateContent?key=" + CFG.FREE_KEY;
       var res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: buildPrompt() }] },
+          system_instruction: { parts: [{ text: buildRouterPrompt() }] },
           contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
-          generationConfig: { responseMimeType: "application/json", temperature: 0.15, maxOutputTokens: 2000 }
+          generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 1500 }
         })
       });
 
@@ -659,33 +844,54 @@
       raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
       var decision = JSON.parse(raw);
 
-      if (decision.needs_search) {
-        var sUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + CFG.VISION_AND_SEARCH_MODEL + ":generateContent?key=" + CFG.SEARCH_KEY;
-        var sRes = await fetch(sUrl, {
+      // 3. Átirányítás a jobbik modellre (szöveges feladat vagy élő keresés)
+      if (decision.route_to_pro || decision.needs_search) {
+        var pUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + proModel + ":generateContent?key=" + proKey;
+        var pBody = {
+          system_instruction: {
+            parts: [{
+              text: "Te egy intelligens, precíz magyar személyi asszisztens vagy. Segíts szövegírásban, átfogalmazásban, összefoglalásban, fordításban és elemzésben világos, természetes magyar nyelven. Jelenlegi helyi idő: " + getLocalIsoString()
+            }]
+          },
+          contents: historyList.concat([{
+            role: "user",
+            parts: [{
+              text: decision.needs_search
+                ? userText + "\n(Keresési fókusz: " + decision.search_query + "). Válaszolj tömören magyarul a friss adatok alapján."
+                : userText
+            }]
+          }]),
+          generationConfig: { temperature: decision.needs_search ? 0.5 : 0.65, maxOutputTokens: 3000 }
+        };
+
+        if (decision.needs_search) {
+          pBody.tools = [{ google_search: {} }];
+        }
+
+        var pRes = await fetch(pUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: historyList.concat([{ role: "user", parts: [{ text: userText + "\n(Keresési fókusz: " + decision.search_query + "). Válaszolj tömören magyarul a friss adatok alapján." }] }]),
-            tools: [{ google_search: {} }],
-            generationConfig: { temperature: 0.55, maxOutputTokens: 1500 }
-          })
+          body: JSON.stringify(pBody)
         });
-        var sData = await sRes.json();
-        if (sData.error) throw new Error(sData.error.message);
-        var sReply = (sData.candidates && sData.candidates[0].content.parts[0].text) || "Nem találtam friss adatot.";
-        return { reply: sReply, searched: true, actions: [] };
+        var pData = await pRes.json();
+        if (pData.error) throw new Error(pData.error.message);
+        var pReply = (pData.candidates && pData.candidates[0].content.parts[0].text) || "Nem sikerült választ generálni.";
+        return {
+          reply: pReply,
+          badge: decision.needs_search ? "🌐 Google Keresés" : "✨ Gemini Pro",
+          actions: []
+        };
       }
 
-      return { reply: decision.reply, searched: false, actions: decision.actions || [] };
+      return { reply: decision.reply, badge: "", actions: decision.actions || [] };
     }
 
-    inp.addEventListener("input", function() {
-      btn.classList.toggle("on", !busy && inp.value.trim().length > 0);
-    });
+    inp.addEventListener("input", updateSendBtn);
 
     function resetChat() {
       historyList = [];
       pendingActions = [];
+      clearAttachment();
       try { localStorage.removeItem("ai_history"); } catch (e) {}
       chat.innerHTML = "";
       document.getElementById("welcome").style.display = "block";
@@ -698,35 +904,45 @@
 
     async function sendNow() {
       var val = inp.value.trim();
-      if (!val || busy) return;
+      var currentFile = attachedFile;
+      if ((!val && !currentFile) || busy) return;
       busy = true;
 
       document.getElementById("welcome").style.display = "none";
 
       var uDiv = document.createElement("div");
       uDiv.className = "user-msg";
-      uDiv.textContent = val;
+      var userHtml = "";
+      if (currentFile) {
+        userHtml += '<div class="file-tag">📎 ' + esc(currentFile.name) + '</div><br>';
+      }
+      userHtml += formatText(val || "Fájl elemzése");
+      uDiv.innerHTML = userHtml;
       chat.appendChild(uDiv);
 
       var tDiv = document.createElement("div");
       tDiv.className = "typing";
-      tDiv.textContent = "Gondolkodom...";
+      tDiv.textContent = currentFile ? "Fájl elemzése..." : "Gondolkodom...";
       chat.appendChild(tDiv);
 
       inp.value = "";
-      btn.classList.remove("on");
+      clearAttachment();
       orb.classList.add("loading");
       scrollToBottom(true);
 
       try {
-        var result = await askGemini(val);
+        var result = await askGemini(val, currentFile);
         tDiv.remove();
 
         if (result.actions && result.actions.length > 0) {
           pendingActions = pendingActions.concat(result.actions);
         }
 
-        historyList.push({ role: "user", parts: [{ text: val }] });
+        var histText = currentFile
+          ? "[Csatolt fájl: " + currentFile.name + "] " + (val || "Elemzés")
+          : val;
+
+        historyList.push({ role: "user", parts: [{ text: histText }] });
         historyList.push({ role: "model", parts: [{ text: result.reply }] });
         if (historyList.length > (CFG.MAX_HISTORY || 6)) {
           historyList = historyList.slice(-(CFG.MAX_HISTORY || 6));
@@ -743,8 +959,8 @@
         bDiv.className = "bot-msg reveal-down";
         var html = "<div>" + formatText(result.reply) + "</div>";
 
-        if (result.searched) {
-          html += '<div class="action-list"><div class="action-preview">🌐 Google Keresés</div></div>';
+        if (result.badge) {
+          html += '<div class="action-list"><div class="action-preview">' + esc(result.badge) + '</div></div>';
         }
 
         if (result.actions && result.actions.length > 0) {
@@ -769,7 +985,7 @@
 
       busy = false;
       orb.classList.remove("loading");
-      btn.classList.toggle("on", inp.value.trim().length > 0);
+      updateSendBtn();
       scrollToBottom(true);
     }
 
