@@ -33,7 +33,6 @@
     inset: 0;
     z-index: 0;
     background-color: #050508;
-    background-image: url("bg.JPEG");
     background-position: center;
     background-size: cover;
     background-repeat: no-repeat;
@@ -729,27 +728,7 @@
       }
     }
 
-    var BG_FILE = "bg.JPEG";
-    var bgProbe = new Image();
-    var revealed = false;
-
-    function revealOnce() {
-      if (revealed) return;
-      revealed = true;
-      requestAnimationFrame(showUI);
-    }
-
-    bgProbe.onload = revealOnce;
-    bgProbe.onerror = function() {
-      var dbg = document.getElementById("debugBox");
-      if (dbg) {
-        dbg.style.display = "block";
-        dbg.textContent = "Nem található a háttérkép: " + new URL(BG_FILE, window.location.href).href;
-      }
-      revealOnce();
-    };
-    bgProbe.src = BG_FILE;
-    setTimeout(revealOnce, 180);
+    requestAnimationFrame(showUI);
 
     function getLocalIsoString() {
       var now = new Date();
