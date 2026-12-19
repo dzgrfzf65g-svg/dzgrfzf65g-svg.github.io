@@ -426,7 +426,7 @@
 
   <script>
     function fromBase64Url(b64url) {
-      var b64 = b64url.trim().replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
+      var b64 = b64url.trim().replace(/[\r\n\t]+/g, "").replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
       while (b64.length % 4) b64 += "=";
       var bin = atob(b64);
       var bytes = new Uint8Array(bin.length);
@@ -437,12 +437,14 @@
     var parsedCfg = null;
     var DEVICE_CONTEXT = "";
     var DEBUG_ERR = "";
+    var ctxStatus = "";
 
     try {
       var params = new URLSearchParams(window.location.search);
       var k1 = params.get("k1");
       var k2 = params.get("k2");
       var ctxParam = params.get("ctx");
+      var ctxTrim = ctxParam ? ctxParam.trim() : "";
 
       if (k1) {
         parsedCfg = {
@@ -456,17 +458,36 @@
         try { localStorage.setItem("ai_cfg", JSON.stringify(parsedCfg)); } catch (e) {}
       }
 
-      if (ctxParam) {
-        DEVICE_CONTEXT = fromBase64Url(ctxParam).trim();
-      } else if (!k1 && !localStorage.getItem("ai_cfg")) {
-        DEBUG_ERR = "Hiányzó paraméterek: " + window.location.href;
+      if (ctxTrim) {
+        try {
+          DEVICE_CONTEXT = fromBase64Url(ctxTrim).trim();
+          if (DEVICE_CONTEXT) {
+            try { localStorage.setItem("ai_ctx", DEVICE_CONTEXT); } catch (e) {}
+            ctxStatus = "• ctx OK";
+          } else {
+            ctxStatus = "• nincs ctx (üres dekód)";
+          }
+        } catch (ctxErr) {
+          ctxStatus = "• ctx hiba";
+          DEBUG_ERR = "ctx dekódolási hiba: " + ctxErr.message + " | hossz: " + ctxTrim.length + " | eleje: " + ctxTrim.slice(0, 30) + " | vége: " + ctxTrim.slice(-20);
+        }
+      } else if (params.has("ctx")) {
+        ctxStatus = "• nincs ctx (üres param)";
+      } else {
+        try { DEVICE_CONTEXT = localStorage.getItem("ai_ctx") || ""; } catch (e) {}
+        ctxStatus = DEVICE_CONTEXT ? "• ctx OK (cache)" : "• nincs ctx (nincs param)";
       }
 
-      if (window.location.search) {
-        history.replaceState(null, "", window.location.pathname);
+      if (!k1 && !localStorage.getItem("ai_cfg") && !DEBUG_ERR) {
+        DEBUG_ERR = "Hiányzó paraméterek: " + window.location.pathname;
       }
     } catch (e) {
-      DEBUG_ERR = "Dekódolási hiba: " + e.message;
+      DEBUG_ERR = "Paraméter hiba: " + e.message;
+      ctxStatus = "• ctx hiba";
+    } finally {
+      if (window.location.search) {
+        try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
+      }
     }
 
     var savedCfg = {};
@@ -487,7 +508,7 @@
 
     var badge = document.getElementById("ctxBadge");
     if (badge) {
-      badge.textContent = DEVICE_CONTEXT ? "• ctx OK" : "• nincs ctx";
+      badge.textContent = ctxStatus || (DEVICE_CONTEXT ? "• ctx OK" : "• nincs ctx");
     }
 
     function updateSendBtn() {
@@ -590,7 +611,7 @@
       });
     }
 
-    if (!CFG.FREE_KEY && DEBUG_ERR) {
+    if (DEBUG_ERR) {
       var dbg = document.getElementById("debugBox");
       dbg.style.display = "block";
       dbg.textContent = DEBUG_ERR;
