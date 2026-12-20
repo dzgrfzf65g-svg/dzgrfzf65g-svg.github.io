@@ -574,6 +574,10 @@
   </div>
 
   <script>
+    var API_HOST = "generativelanguage.googleapis.com";
+    var ROUTER_MODEL = "gemini-3.5-flash-lite";
+    var PRO_MODEL = "gemini-3.8-flash";
+
     function fromBase64Url(b64url) {
       var b64 = b64url.trim().replace(/[\r\n\t]+/g, "").replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
       while (b64.length % 4) b64 += "=";
@@ -597,10 +601,10 @@
 
       if (k1) {
         parsedCfg = {
-          FREE_KEY: k1,
-          SEARCH_KEY: k2 || k1,
-          TEXT_MODEL: "gemini-3.5-flash-lite",
-          PRO_MODEL: "gemini-3.8-flash",
+          FREE_KEY: k1.trim(),
+          SEARCH_KEY: (k2 || k1).trim(),
+          TEXT_MODEL: ROUTER_MODEL,
+          PRO_MODEL: PRO_MODEL,
           MAX_HISTORY: 6,
           BRIDGE_PREFIX: "AI_BRIDGE_V1::"
         };
@@ -643,7 +647,10 @@
     try { savedCfg = JSON.parse(localStorage.getItem("ai_cfg") || "{}"); } catch (e) {}
 
     var CFG = parsedCfg || savedCfg;
-    }
+    CFG.TEXT_MODEL = ROUTER_MODEL;
+    CFG.PRO_MODEL = PRO_MODEL;
+    if (CFG.FREE_KEY) CFG.FREE_KEY = String(CFG.FREE_KEY).trim();
+    if (CFG.SEARCH_KEY) CFG.SEARCH_KEY = String(CFG.SEARCH_KEY).trim();
 
     var historyList = [];
     try { historyList = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
@@ -839,7 +846,8 @@
       var i = 0;
 
       function isHr(line) {
-        return /^\s*(?:-\s*){3,}$|^\s*(?:\*\s*){3,}$\vert{}^\s*(?:_\s*){3,}$/.test(line);
+        var t = line.trim();
+        return /^(- *){3,}$/.test(t) || /^(\* *){3,}$/.test(t) \vert{}\vert{} /^(_ *){3,}$/.test(t);
       }
 
       function isTableSep(line) {
@@ -1196,91 +1204,136 @@
       ].join("\n");
     }
 
+    function buildApiUrl(model, key) {
+      var cleanModel = String(model || "").trim();
+      var cleanKey = String(key || "").trim();
+      return "https://" + API_HOST + "/v1beta/models/" + encodeURIComponent(cleanModel) + ":generateContent?key=" + encodeURIComponent(cleanKey);
+    }
+
+    function extractCandidateText(data) {
+      var parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      if (!Array.isArray(parts)) return "";
+      var texts = [];
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i] && typeof parts[i].text === "string" && !parts[i].thought) {
+          texts.push(parts[i].text);
+        }
+      }
+      return texts.join("");
+    }
+
+    async function apiFetchJson(stage, url, payload) {
+      var res;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (netErr) {
+        throw new Error("[" + stage + "] Fetch hiba: " + netErr.message);
+      }
+
+      var rawText = "";
+      try {
+        rawText = await res.text();
+      } catch (readErr) {
+        throw new Error("[" + stage + "] Válasz olvasási hiba (HTTP " + res.status + "): " + readErr.message);
+      }
+
+      if (!rawText) {
+        throw new Error("[" + stage + "] Üres válasz (HTTP " + res.status + ")");
+      }
+
+      var json;
+      try {
+        json = JSON.parse(rawText);
+      } catch (parseErr) {
+        throw new Error("[" + stage + "] Nem JSON válasz (HTTP " + res.status + "): " + rawText.slice(0, 200));
+      }
+
+      if (!res.ok || (json && json.error)) {
+        var apiMsg = (json && json.error && json.error.message) ? json.error.message : rawText.slice(0, 200);
+        throw new Error("[" + stage + "] HTTP " + res.status + ": " + apiMsg);
+      }
+
+      return json;
+    }
+
     async function askGemini(userText, fileData) {
       if (!CFG.FREE_KEY) throw new Error("Hiányzó API-kulcs. Nézd meg a fenti piros sort!");
-      var proModel = CFG.PRO_MODEL || CFG.VISION_AND_SEARCH_MODEL || "gemini-3.8-flash";
-      var proKey = CFG.SEARCH_KEY || CFG.FREE_KEY;
+      var freeKey = String(CFG.FREE_KEY).trim();
+      var proKey = String(CFG.SEARCH_KEY || CFG.FREE_KEY).trim();
+      var textModel = CFG.TEXT_MODEL || ROUTER_MODEL;
+      var proModel = CFG.PRO_MODEL || PRO_MODEL;
 
       // 1. Csatolt kép vagy PDF -> közvetlenül a jobbik modell elemzi
       if (fileData) {
-        var fUrl = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + proModel + ":generateContent?key=" + proKey;
         var userParts = [
           { text: userText || "Elemezd ezt a fájlt és foglald össze a lényegét magyarul!" },
           { inline_data: { mime_type: fileData.mimeType, data: fileData.base64 } }
         ];
-        var fRes = await fetch(fUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: buildRouterPrompt() + "\nMegjegyzés: Csatolt fájlt elemzel. Ha a felhasználó csak kérdést tett fel vagy összefoglalást kért, válaszolj részletesen a 'reply' mezőben ('route_to_pro': false, 'actions': [])." }] },
-            contents: historyList.concat([{ role: "user", parts: userParts }]),
-            generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 2500 }
-          })
+        var fData = await apiFetchJson("FILE", buildApiUrl(proModel, proKey), {
+          system_instruction: { parts: [{ text: buildRouterPrompt() + "\nMegjegyzés: Csatolt fájlt elemzel. Ha a felhasználó csak kérdést tett fel vagy összefoglalást kért, válaszolj részletesen a 'reply' mezőben ('route_to_pro': false, 'actions': [])." }] },
+          contents: historyList.concat([{ role: "user", parts: userParts }]),
+          generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 2500 }
         });
-        var fData = await fRes.json();
-        if (fData.error) throw new Error(fData.error.message);
-        var fRaw = ((fData.candidates && fData.candidates[0].content.parts[0].text) || "{}")
-          .replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-        var fDecision = JSON.parse(fRaw);
+        var fRaw = (extractCandidateText(fData) || "{}").replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+        var fDecision;
+        try {
+          fDecision = JSON.parse(fRaw);
+        } catch (e) {
+          throw new Error("[FILE JSON] Hibás JSON: " + fRaw.slice(0, 200));
+        }
         return { reply: fDecision.reply || "Kész.", badge: "📎 Dokumentum elemzés", actions: normalizeActions(fDecision.actions || []) };
       }
 
       // 2. Gyors Router döntés
-      var url = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + CFG.TEXT_MODEL + ":generateContent?key=" + CFG.FREE_KEY;
-      var res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: buildRouterPrompt() }] },
-          contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
-          generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 1500 }
-        })
+      var data = await apiFetchJson("ROUTER", buildApiUrl(textModel, freeKey), {
+        system_instruction: { parts: [{ text: buildRouterPrompt() }] },
+        contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
+        generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 1500 }
       });
 
-      var data = await res.json();
-      if (data.error) throw new Error(data.error.message);
-
-      var raw = (data.candidates && data.candidates[0].content.parts[0].text) || "{}";
-      raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-      var decision = JSON.parse(raw);
+      var raw = (extractCandidateText(data) || "{}").replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+      var decision;
+      try {
+        decision = JSON.parse(raw);
+      } catch (e) {
+        throw new Error("[ROUTER JSON] Hibás JSON: " + raw.slice(0, 200));
+      }
 
       var claimedAction = /(beállítottam|létrehoztam|hozzáadtam|felvettem|beírtam|rögzítettem|töröltem|kipipáltam|elindítottam|indítom|megnyitom|hívom|tárcsázom|kimásoltam|másoltam)/i.test(decision.reply || "");
       var noActions = !Array.isArray(decision.actions) || decision.actions.length === 0;
 
       if (!decision.route_to_pro && !decision.needs_search && noActions && claimedAction) {
         var retrySucceeded = false;
+        var retryErrMsg = "";
         try {
-          var retryUrl = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + proModel + ":generateContent?key=" + proKey;
-          var retryRes = await fetch(retryUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              system_instruction: {
-                parts: [{
-                  text: buildRouterPrompt() + "\nKRITIKUS JAVÍTÁS: Az előző válaszodban végrehajtott műveletet állítottál, de az 'actions' tömb üres maradt! Ha konkrét eszközművelet (1–12. index) kell, KÖTELEZŐ kitölteni az 'actions' tömböt (pl. time: '08:00'). Ha mégsem kell eszközművelet, fogalmazz úgy, hogy ne tűnjön végrehajtottnak."
-                }]
-              },
-              contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
-              generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 1500 }
-            })
+          var retryData = await apiFetchJson("RETRY", buildApiUrl(proModel, proKey), {
+            system_instruction: {
+              parts: [{
+                text: buildRouterPrompt() + "\nKRITIKUS JAVÍTÁS: Az előző válaszodban végrehajtott műveletet állítottál, de az 'actions' tömb üres maradt! Ha konkrét eszközművelet (1–12. index) kell, KÖTELEZŐ kitölteni az 'actions' tömböt (pl. time: '08:00'). Ha mégsem kell eszközművelet, fogalmazz úgy, hogy ne tűnjön végrehajtottnak."
+              }]
+            },
+            contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
+            generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 1500 }
           });
-          var retryData = await retryRes.json();
-          if (!retryData.error) {
-            var retryRaw = ((retryData.candidates && retryData.candidates[0].content.parts[0].text) || "{}")
-              .replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-            var retryDecision = JSON.parse(retryRaw);
-            if (Array.isArray(retryDecision.actions) && retryDecision.actions.length > 0) {
-              retryDecision.route_to_pro = false;
-              retryDecision.needs_search = false;
-              decision = retryDecision;
-              retrySucceeded = true;
-            }
+          var retryRaw = (extractCandidateText(retryData) || "{}").replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+          var retryDecision = JSON.parse(retryRaw);
+          if (Array.isArray(retryDecision.actions) && retryDecision.actions.length > 0) {
+            retryDecision.route_to_pro = false;
+            retryDecision.needs_search = false;
+            decision = retryDecision;
+            retrySucceeded = true;
           }
-        } catch (retryErr) {}
+        } catch (retryErr) {
+          retryErrMsg = retryErr.message;
+        }
 
         if (!retrySucceeded) {
           return {
-            reply: (decision.reply || "") + "\n\n⚠️ **Figyelem:** a modell nem adott vissza végrehajtható műveletet, így ez a parancs **nem** került végrehajtásra.",
+            reply: (decision.reply || "") + "\n\n⚠️ **Figyelem:** a modell nem adott vissza végrehajtható műveletet, így ez a parancs **nem** került végrehajtásra." + (retryErrMsg ? "\n(" + retryErrMsg + ")" : ""),
             badge: "⚠️ Hiányzó művelet-objektum",
             actions: []
           };
@@ -1289,7 +1342,6 @@
 
       // 3. Átirányítás a jobbik modellre (szöveges feladat vagy élő keresés)
       if (decision.route_to_pro || decision.needs_search) {
-        var pUrl = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + proModel + ":generateContent?key=" + proKey;
         var pBody = {
           system_instruction: {
             parts: [{
@@ -1311,14 +1363,8 @@
           pBody.tools = [{ google_search: {} }];
         }
 
-        var pRes = await fetch(pUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(pBody)
-        });
-        var pData = await pRes.json();
-        if (pData.error) throw new Error(pData.error.message);
-        var pReply = (pData.candidates && pData.candidates[0].content.parts[0].text) || "Nem sikerült választ generálni.";
+        var pData = await apiFetchJson("PRO", buildApiUrl(proModel, proKey), pBody);
+        var pReply = extractCandidateText(pData) || "Nem sikerült választ generálni.";
         return {
           reply: pReply,
           badge: decision.needs_search ? "🌐 Google Keresés" : "✨ Gemini Pro",
@@ -1373,6 +1419,7 @@
       orb.classList.add("loading");
       scrollToBottom(true);
 
+      var bDiv = null;
       try {
         var result = await askGemini(val, currentFile);
         tDiv.remove();
@@ -1398,7 +1445,7 @@
           memBtn.textContent = "Mentés";
         }
 
-        var bDiv = document.createElement("div");
+        bDiv = document.createElement("div");
         bDiv.className = "bot-msg reveal-down";
         var html = renderMarkdown(result.reply);
 
