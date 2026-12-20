@@ -599,7 +599,7 @@
         parsedCfg = {
           FREE_KEY: k1,
           SEARCH_KEY: k2 || k1,
-          TEXT_MODEL: "gemini-3.5-flash-lite",
+          TEXT_MODEL: "gemini-3.8-flash",
           PRO_MODEL: "gemini-3.8-flash",
           MAX_HISTORY: 6,
           BRIDGE_PREFIX: "AI_BRIDGE_V1::"
@@ -643,6 +643,10 @@
     try { savedCfg = JSON.parse(localStorage.getItem("ai_cfg") || "{}"); } catch (e) {}
 
     var CFG = parsedCfg || savedCfg;
+    if (CFG && (!CFG.TEXT_MODEL || CFG.TEXT_MODEL === "gemini-3.5-flash-lite")) {
+      CFG.TEXT_MODEL = "gemini-3.8-flash";
+    }
+
     var historyList = [];
     try { historyList = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
     var pendingActions = [];
@@ -995,6 +999,24 @@
       dbg.textContent = DEBUG_ERR;
     }
 
+    function normalizeActions(actions) {
+      if (!Array.isArray(actions)) return [];
+      return actions.map(function(act) {
+        if (!act || typeof act !== "object") return act;
+        if ((act.index === 1 || act.type === "set_alarm" || act.index === 2 || act.type === "delete_alarm") && act.time && act.time !== "all") {
+          var m = String(act.time).trim().match(/^(\d{1,2})(?:[:.](\d{1,2}))?$/);
+          if (m) {
+            var hNum = parseInt(m[1], 10);
+            var mNum = parseInt(m[2] || "0", 10);
+            if (hNum <= 23 && mNum <= 59) {
+              act.time = String(hNum).padStart(2, "0") + ":" + String(mNum).padStart(2, "0");
+            }
+          }
+        }
+        return act;
+      });
+    }
+
     function describeAction(act) {
       if (act.index === 1 || act.type === "set_alarm") return "⏰ Ébresztő: " + act.time;
       if (act.index === 2 || act.type === "delete_alarm") return "🗑️ Ébresztő törlés: " + act.time;
@@ -1183,7 +1205,7 @@
 
       // 1. Csatolt kép vagy PDF -> közvetlenül a jobbik modell elemzi
       if (fileData) {
-        var fUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + proModel + ":generateContent?key=" + proKey;
+        var fUrl = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + proModel + ":generateContent?key=" + proKey;
         var userParts = [
           { text: userText || "Elemezd ezt a fájlt és foglald össze a lényegét magyarul!" },
           { inline_data: { mime_type: fileData.mimeType, data: fileData.base64 } }
@@ -1202,11 +1224,11 @@
         var fRaw = ((fData.candidates && fData.candidates[0].content.parts[0].text) || "{}")
           .replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
         var fDecision = JSON.parse(fRaw);
-        return { reply: fDecision.reply || "Kész.", badge: "📎 Dokumentum elemzés", actions: fDecision.actions || [] };
+        return { reply: fDecision.reply || "Kész.", badge: "📎 Dokumentum elemzés", actions: normalizeActions(fDecision.actions || []) };
       }
 
       // 2. Gyors Router döntés
-      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + CFG.TEXT_MODEL + ":generateContent?key=" + CFG.FREE_KEY;
+      var url = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + CFG.TEXT_MODEL + ":generateContent?key=" + CFG.FREE_KEY;
       var res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1224,9 +1246,52 @@
       raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
       var decision = JSON.parse(raw);
 
+      var claimedAction = /(beállítottam|létrehoztam|hozzáadtam|felvettem|beírtam|rögzítettem|töröltem|kipipáltam|elindítottam|indítom|megnyitom|hívom|tárcsázom|kimásoltam|másoltam)/i.test(decision.reply || "");
+      var noActions = !Array.isArray(decision.actions) || decision.actions.length === 0;
+
+      if (!decision.route_to_pro && !decision.needs_search && noActions && claimedAction) {
+        var retrySucceeded = false;
+        try {
+          var retryUrl = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + proModel + ":generateContent?key=" + proKey;
+          var retryRes = await fetch(retryUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              system_instruction: {
+                parts: [{
+                  text: buildRouterPrompt() + "\nKRITIKUS JAVÍTÁS: Az előző válaszodban végrehajtott műveletet állítottál, de az 'actions' tömb üres maradt! Ha konkrét eszközművelet (1–12. index) kell, KÖTELEZŐ kitölteni az 'actions' tömböt (pl. time: '08:00'). Ha mégsem kell eszközművelet, fogalmazz úgy, hogy ne tűnjön végrehajtottnak."
+                }]
+              },
+              contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
+              generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 1500 }
+            })
+          });
+          var retryData = await retryRes.json();
+          if (!retryData.error) {
+            var retryRaw = ((retryData.candidates && retryData.candidates[0].content.parts[0].text) || "{}")
+              .replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+            var retryDecision = JSON.parse(retryRaw);
+            if (Array.isArray(retryDecision.actions) && retryDecision.actions.length > 0) {
+              retryDecision.route_to_pro = false;
+              retryDecision.needs_search = false;
+              decision = retryDecision;
+              retrySucceeded = true;
+            }
+          }
+        } catch (retryErr) {}
+
+        if (!retrySucceeded) {
+          return {
+            reply: (decision.reply || "") + "\n\n⚠️ **Figyelem:** a modell nem adott vissza végrehajtható műveletet, így ez a parancs **nem** került végrehajtásra.",
+            badge: "⚠️ Hiányzó művelet-objektum",
+            actions: []
+          };
+        }
+      }
+
       // 3. Átirányítás a jobbik modellre (szöveges feladat vagy élő keresés)
       if (decision.route_to_pro || decision.needs_search) {
-        var pUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + proModel + ":generateContent?key=" + proKey;
+        var pUrl = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + proModel + ":generateContent?key=" + proKey;
         var pBody = {
           system_instruction: {
             parts: [{
@@ -1263,7 +1328,7 @@
         };
       }
 
-      return { reply: decision.reply, badge: "", actions: decision.actions || [] };
+      return { reply: decision.reply, badge: "", actions: normalizeActions(decision.actions || []) };
     }
 
     inp.addEventListener("input", updateSendBtn);
