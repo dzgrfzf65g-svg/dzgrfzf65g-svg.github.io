@@ -599,7 +599,7 @@
         parsedCfg = {
           FREE_KEY: k1,
           SEARCH_KEY: k2 || k1,
-          TEXT_MODEL: "gemini-3.8-flash",
+          TEXT_MODEL: "gemini-3.5-flash-lite",
           PRO_MODEL: "gemini-3.8-flash",
           MAX_HISTORY: 6,
           BRIDGE_PREFIX: "AI_BRIDGE_V1::"
@@ -643,8 +643,6 @@
     try { savedCfg = JSON.parse(localStorage.getItem("ai_cfg") || "{}"); } catch (e) {}
 
     var CFG = parsedCfg || savedCfg;
-    if (CFG && (!CFG.TEXT_MODEL || CFG.TEXT_MODEL === "gemini-3.5-flash-lite")) {
-      CFG.TEXT_MODEL = "gemini-3.8-flash";
     }
 
     var historyList = [];
