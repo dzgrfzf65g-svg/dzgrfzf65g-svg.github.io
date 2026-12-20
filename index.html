@@ -646,7 +646,7 @@
     var savedCfg = {};
     try { savedCfg = JSON.parse(localStorage.getItem("ai_cfg") || "{}"); } catch (e) {}
 
-    var CFG = parsedCfg || savedCfg;
+    var CFG = parsedCfg || savedCfg || {};
     CFG.TEXT_MODEL = ROUTER_MODEL;
     CFG.PRO_MODEL = PRO_MODEL;
     if (CFG.FREE_KEY) CFG.FREE_KEY = String(CFG.FREE_KEY).trim();
@@ -654,6 +654,7 @@
 
     var historyList = [];
     try { historyList = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
+    if (!Array.isArray(historyList)) historyList = [];
     var pendingActions = [];
     var attachedFile = null;
     var busy = false;
@@ -847,12 +848,16 @@
 
       function isHr(line) {
         var t = line.trim();
-        return /^(- *){3,}$/.test(t) || /^(\* *){3,}$/.test(t) \vert{}\vert{} /^(_ *){3,}$/.test(t);
+        if (/^(- *){3,}$/.test(t)) return true;
+        if (/^(\* *){3,}$/.test(t)) return true;
+        if (/^(_ *){3,}$/.test(t)) return true;
+        return false;
       }
 
       function isTableSep(line) {
-        return /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line) ||
-               /^\s*\|\s*:?-{3,}:?\s*\|\s*$/.test(line);
+        if (/^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line)) return true;
+        if (/^\s*\|\s*:?-{3,}:?\s*\|\s*$/.test(line)) return true;
+        return false;
       }
 
       function splitTableRow(line) {
