@@ -551,6 +551,7 @@
     <div class="header">
       <div class="header-left"><span id="orb" class="orb"></span> Asszisztens <span id="ctxBadge" class="ctx-badge"></span></div>
       <div class="header-actions">
+        <button type="button" class="pill-btn" onclick="attachFromClipboard()">Vágólap</button>
         <button id="saveMemBtn" type="button" class="pill-btn" onclick="commitToClipboard()">Mentés</button>
         <button type="button" class="pill-btn" onclick="resetChat()">Új chat</button>
       </div>
@@ -565,11 +566,11 @@
       <span id="filePreviewName"></span>
       <button type="button" class="file-clear-btn" onclick="clearAttachment()">×</button>
     </div>
-<div id="filePreviewBar" class="file-preview-bar">
-  <span id="filePreviewName"></span>
-  <div style="display:flex;align-items:center;gap:8px;">
-    <button type="button" class="pill-btn" onclick="attachFromClipboard()">Vágólap</button>
-    <button type="button" class="file-clear-btn" onclick="clearAttachment()">×</button>
+    <div class="input-pill">
+      <input id="fileInp" type="file" accept="image/*,application/pdf" style="display:none">
+      <button id="attachBtn" class="attach-btn" type="button" onclick="document.getElementById('fileInp').click()">+</button>
+      <input id="inp" type="text" enterkeyhint="send" placeholder="Írj vagy csatolj fájlt..." autocomplete="off">
+      <button id="btn" class="send-btn" type="button">↑</button>
     </div>
   </div>
 
@@ -674,7 +675,7 @@
       btn.classList.toggle("on", !busy && (inp.value.trim().length > 0 || attachedFile !== null));
     }
 
-        function clearAttachment() {
+    function clearAttachment() {
       attachedFile = null;
       fileInp.value = "";
       document.getElementById("filePreviewBar").style.display = "none";
@@ -1310,7 +1311,6 @@
       var textModel = CFG.TEXT_MODEL || ROUTER_MODEL;
       var proModel = CFG.PRO_MODEL || PRO_MODEL;
 
-      // 1. Csatolt kép vagy PDF -> közvetlenül a jobbik modell elemzi
       if (fileData) {
         var userParts = [
           { text: userText || "Elemezd ezt a fájlt és foglald össze a lényegét magyarul!" },
@@ -1331,7 +1331,6 @@
         return { reply: fDecision.reply || "Kész.", badge: "📎 Dokumentum elemzés", actions: normalizeActions(fDecision.actions || []) };
       }
 
-      // 2. Gyors Router döntés
       var data = await apiFetchJson("ROUTER", buildApiUrl(textModel, freeKey), {
         system_instruction: { parts: [{ text: buildRouterPrompt() }] },
         contents: historyList.concat([{ role: "user", parts: [{ text: userText }] }]),
@@ -1383,7 +1382,6 @@
         }
       }
 
-      // 3. Átirányítás a jobbik modellre (szöveges feladat vagy élő keresés)
       if (decision.route_to_pro || decision.needs_search) {
         var pBody = {
           system_instruction: {
