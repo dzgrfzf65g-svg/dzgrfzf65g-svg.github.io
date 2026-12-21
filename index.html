@@ -565,11 +565,11 @@
       <span id="filePreviewName"></span>
       <button type="button" class="file-clear-btn" onclick="clearAttachment()">×</button>
     </div>
-    <div class="input-pill">
-      <input id="fileInp" type="file" accept="image/*,application/pdf" style="display:none">
-      <button id="attachBtn" class="attach-btn" type="button" onclick="document.getElementById('fileInp').click()">+</button>
-      <input id="inp" type="text" enterkeyhint="send" placeholder="Írj vagy csatolj fájlt..." autocomplete="off">
-      <button id="btn" class="send-btn" type="button">↑</button>
+<div id="filePreviewBar" class="file-preview-bar">
+  <span id="filePreviewName"></span>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <button type="button" class="pill-btn" onclick="attachFromClipboard()">Vágólap</button>
+    <button type="button" class="file-clear-btn" onclick="clearAttachment()">×</button>
     </div>
   </div>
 
@@ -674,11 +674,49 @@
       btn.classList.toggle("on", !busy && (inp.value.trim().length > 0 || attachedFile !== null));
     }
 
-    function clearAttachment() {
+        function clearAttachment() {
       attachedFile = null;
       fileInp.value = "";
       document.getElementById("filePreviewBar").style.display = "none";
       updateSendBtn();
+    }
+
+    async function attachFromClipboard() {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+          throw new Error("A böngésző nem támogatja a clipboard.read() API-t.");
+        }
+        var items = await navigator.clipboard.read();
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          var mime = item.types.find(function(t) {
+            return t === "image/jpeg" || t === "image/png" || t === "image/webp" || t === "application/pdf";
+          });
+          if (!mime) continue;
+
+          var blob = await item.getType(mime);
+          var dataUrl = await new Promise(function(res, rej) {
+            var r = new FileReader();
+            r.onload = function() { res(r.result); };
+            r.onerror = function() { rej(new Error("Blob olvasási hiba")); };
+            r.readAsDataURL(blob);
+          });
+
+          attachedFile = {
+            name: mime === "application/pdf" ? "vagolap.pdf" : "vagolap.jpg",
+            mimeType: mime,
+            base64: String(dataUrl).split(",")[1]
+          };
+          document.getElementById("filePreviewName").textContent = "📎 " + attachedFile.name;
+          document.getElementById("filePreviewBar").style.display = "flex";
+          updateSendBtn();
+          return;
+        }
+        throw new Error("Nincs támogatott kép vagy PDF a vágólapon.");
+      } catch (err) {
+        alert("Vágólap-beolvasás nem sikerült (" + err.message + "). Válaszd ki a fájlt.");
+        fileInp.click();
+      }
     }
 
     function compressImage(file) {
