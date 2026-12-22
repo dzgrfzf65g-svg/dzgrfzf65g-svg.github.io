@@ -2,11 +2,23 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Asszisztens</title>
 <style>
   :root {
     color-scheme: dark;
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-subtle: #121214;
+    --hairline: rgba(255, 255, 255, 0.14);
+    --hairline-strong: rgba(255, 255, 255, 0.24);
+    --label: #ffffff;
+    --label-secondary: #d4d4d8;
+    --label-tertiary: #8e8e93;
+    --btn-bg: #ffffff;
+    --btn-fg: #000000;
+    --ios-green: #30d158;
+    --ios-red: #ff453a;
     --ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
     --ios-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   }
@@ -16,39 +28,61 @@
   }
   html {
     scroll-behavior: smooth;
+    background-color: var(--bg);
   }
   html, body {
     margin: 0;
     padding: 0;
     min-height: 100vh;
-    background-color: #050508;
-    color: #ffffff;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+    background-color: var(--bg);
+    color: var(--label);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
     font-size: 17px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
-  .bg-layer {
+
+  /* Subtle ambient top aura only when thinking (Siri AI feel) */
+  .thinking-aura {
     position: fixed;
-    inset: 0;
-    z-index: 0;
-    background-color: #050508;
-    background-position: center;
-    background-size: cover;
-    background-repeat: no-repeat;
-  }
-  .bg-dim {
-    position: fixed;
-    inset: 0;
+    top: -64px;
+    left: -12%;
+    right: -12%;
+    height: 150px;
     z-index: 1;
-    background: rgba(5, 5, 8, 0.28);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(191, 90, 242, 0.42) 0%,
+      rgba(10, 132, 255, 0.28) 38%,
+      rgba(255, 55, 95, 0.16) 66%,
+      rgba(0, 0, 0, 0) 82%
+    );
+    filter: blur(30px);
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.95);
+    transition: opacity 0.45s var(--ios-sheet), transform 0.6s var(--ios-spring);
   }
+  .thinking-aura.active {
+    opacity: 0.85;
+    transform: translate3d(0, 0, 0) scale(1);
+    animation: auraShift 2.8s ease-in-out infinite alternate;
+  }
+  @keyframes auraShift {
+    from {
+      opacity: 0.6;
+      transform: translate3d(-3%, 0, 0) scale(1);
+    }
+    to {
+      opacity: 0.95;
+      transform: translate3d(3%, 4px, 0) scale(1.06);
+    }
+  }
+
   #app {
     position: relative;
     z-index: 2;
-    padding: 52px 16px 130px 16px;
+    padding: calc(18px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom)) 16px;
     min-height: 100vh;
     opacity: 0;
     transform: translate3d(0, 8px, 0);
@@ -58,101 +92,182 @@
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+
+  /* Header */
   .header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 16px;
+    gap: 10px;
+    margin-bottom: 20px;
   }
   .header-left {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.4px;
+    font-weight: 700;
+    letter-spacing: 0.45px;
     text-transform: uppercase;
-    color: #d4d4d8;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
-  }
-  .ctx-badge {
-    font-size: 11px;
-    font-weight: 500;
-    text-transform: none;
-    letter-spacing: 0;
-    color: #a1a1aa;
+    color: var(--label);
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .header-actions {
     display: flex;
-    gap: 8px;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
   }
+
+  /* Unified white-on-black iOS capsule buttons */
   .pill-btn {
-    background: rgba(15, 15, 20, 0.45);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: #e4e4e7;
+    background: var(--btn-bg);
+    border: none;
+    color: var(--btn-fg);
     font-size: 12px;
-    padding: 5px 10px;
-    border-radius: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.1px;
+    padding: 8px 11px;
+    border-radius: 999px;
     font-family: inherit;
-    transition: transform 0.2s var(--ios-spring), background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.2s var(--ios-spring), background 0.25s ease, color 0.25s ease, opacity 0.2s ease;
   }
   .pill-btn:active {
-    transform: scale(0.93);
+    transform: scale(0.92);
+    opacity: 0.8;
   }
   .pill-btn.saved {
-    background: rgba(48, 209, 88, 0.22);
-    border-color: rgba(48, 209, 88, 0.5);
-    color: #30d158;
+    background: var(--ios-green);
+    color: var(--btn-fg);
   }
+
+  /* Animated Siri AI Orb */
   .orb {
-    width: 9px;
-    height: 9px;
+    position: relative;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #5e5ce6, #bf5af2, #ff375f);
-    box-shadow: 0 0 10px rgba(191, 90, 242, 0.65);
-    transition: transform 0.3s var(--ios-spring), box-shadow 0.3s ease;
+    flex-shrink: 0;
+    display: inline-block;
+    isolation: isolate;
+    transition: transform 0.35s var(--ios-spring);
+  }
+  .orb::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    z-index: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 0deg,
+      #64d2ff,
+      #0a84ff,
+      #5e5ce6,
+      #bf5af2,
+      #ff375f,
+      #ff9f0a,
+      #64d2ff
+    );
+    filter: blur(5px);
+    opacity: 0.72;
+    animation: orbSpin 6s linear infinite, orbGlowIdle 3.8s ease-in-out infinite alternate;
+    will-change: transform, opacity;
+  }
+  .orb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 140deg,
+      #64d2ff,
+      #0a84ff,
+      #bf5af2,
+      #ff375f,
+      #ff9f0a,
+      #64d2ff
+    );
+    filter: saturate(1.18);
+    animation: orbSpinReverse 4.8s linear infinite;
+    will-change: transform;
+  }
+  .orb-highlight {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 32% 28%,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.16) 36%,
+      rgba(0, 0, 0, 0) 64%
+    );
+    box-shadow:
+      inset 0 0.5px 1.5px rgba(255, 255, 255, 0.7),
+      inset 0 -1px 2px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
   }
   .orb.loading {
-    animation: pulse 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+    animation: orbScalePulse 0.95s ease-in-out infinite alternate;
   }
-  @keyframes pulse {
-    from {
-      transform: scale(0.85);
-      opacity: 0.55;
-      box-shadow: 0 0 6px rgba(191, 90, 242, 0.4);
-    }
-    to {
-      transform: scale(1.38);
-      opacity: 1;
-      box-shadow: 0 0 16px rgba(191, 90, 242, 0.9);
-    }
+  .orb.loading::before {
+    inset: -5px;
+    filter: blur(7px);
+    opacity: 1;
+    animation: orbSpin 1.7s linear infinite;
   }
+  .orb.loading::after {
+    animation: orbSpinReverse 1.2s linear infinite;
+  }
+  @keyframes orbSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes orbSpinReverse {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+  }
+  @keyframes orbGlowIdle {
+    from { opacity: 0.55; }
+    to { opacity: 0.85; }
+  }
+  @keyframes orbScalePulse {
+    from { transform: scale(0.92); }
+    to { transform: scale(1.22); }
+  }
+
   .welcome {
-    font-size: 24px;
-    font-weight: 600;
-    color: #ffffff;
-    margin-bottom: 12px;
-    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--label);
+    margin-bottom: 14px;
     transition: opacity 0.25s ease;
   }
   .debug-box {
     display: none;
-    background: rgba(255, 69, 58, 0.22);
-    border: 1px solid rgba(255, 69, 58, 0.55);
+    background: rgba(255, 69, 58, 0.16);
+    border: 0.5px solid rgba(255, 69, 58, 0.45);
     color: #ff9f9a;
-    padding: 10px 12px;
-    border-radius: 12px;
+    padding: 10px 14px;
+    border-radius: 14px;
     font-size: 12px;
     word-break: break-all;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
+
   #chat {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
+
   @keyframes userBubbleIn {
     from {
       opacity: 0;
@@ -165,15 +280,14 @@
   }
   .user-msg {
     align-self: flex-end;
-    background: rgba(20, 20, 28, 0.58);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #ffffff;
+    background: var(--surface);
+    border: 0.5px solid rgba(255, 255, 255, 0.1);
+    color: var(--label);
     padding: 10px 14px;
-    border-radius: 18px 18px 4px 18px;
+    border-radius: 18px 18px 5px 18px;
     max-width: 85%;
     font-size: 16px;
+    line-height: 1.45;
     transform-origin: bottom right;
     animation: userBubbleIn 0.36s var(--ios-spring) forwards;
     will-change: transform, opacity;
@@ -181,45 +295,52 @@
   .file-tag {
     display: inline-block;
     font-size: 12px;
-    color: #e9d5ff;
-    background: rgba(191, 90, 242, 0.25);
-    border: 1px solid rgba(191, 90, 242, 0.45);
-    padding: 2px 8px;
-    border-radius: 8px;
+    font-weight: 500;
+    color: var(--label);
+    background: rgba(255, 255, 255, 0.14);
+    border: 0.5px solid rgba(255, 255, 255, 0.18);
+    padding: 2px 9px;
+    border-radius: 999px;
     margin-bottom: 6px;
   }
+
+  /* Bot message typography preserved, cleaned for pure black OLED */
   .bot-msg {
     align-self: flex-start;
     width: 100%;
+    padding-bottom: 6px;
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.4px;
-    color: #d4d4d8;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+    color: var(--label-secondary);
     overflow-wrap: break-word;
     word-wrap: break-word;
   }
-  @keyframes fadeInWhole {
+
+  /* Per-paragraph / per-block reveal animation */
+  @keyframes fadeInBlock {
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  @keyframes driftDownInvSq {
-    from { transform: translate3d(0, -38px, 0); }
+  @keyframes driftDownBlock {
+    from { transform: translate3d(0, -20px, 0); }
     to { transform: translate3d(0, 0, 0); }
   }
-  .reveal-down {
-    padding-bottom: 16px;
+  .block-reveal {
+    opacity: 0;
     animation:
-      fadeInWhole 0.1625s ease-out forwards,
-      driftDownInvSq 0.6s cubic-bezier(0.18, 0.62, 0.32, 1) forwards;
+      fadeInBlock 0.26s ease-out forwards,
+      driftDownBlock 0.54s cubic-bezier(0.18, 0.62, 0.32, 1) forwards;
     will-change: transform, opacity;
   }
-  .bot-msg strong { font-weight: 800; color: #ffffff; }
-  .bot-msg em { font-style: italic; color: #e4e4e7; }
-  .bot-msg del { opacity: 0.65; }
+
+  .bot-msg strong { font-weight: 800; color: var(--label); }
+  .bot-msg em { font-style: italic; color: #e5e5ea; }
+  .bot-msg del { opacity: 0.6; }
   .bot-msg a {
-    color: #a78bfa;
+    color: var(--label);
     text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.45);
     text-underline-offset: 2px;
   }
   .bot-msg .md-body > *:first-child { margin-top: 0; }
@@ -228,7 +349,7 @@
   .bot-msg .md-h1 {
     font-size: 19px;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--label);
     margin: 14px 0 6px 0;
     line-height: 1.3;
     letter-spacing: 0.2px;
@@ -236,7 +357,7 @@
   .bot-msg .md-h2 {
     font-size: 16px;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--label);
     margin: 12px 0 5px 0;
     line-height: 1.35;
     letter-spacing: 0.2px;
@@ -263,23 +384,23 @@
   }
   .bot-msg blockquote {
     margin: 8px 0;
-    padding: 6px 12px;
-    border-left: 3px solid rgba(191, 90, 242, 0.7);
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: 0 10px 10px 0;
-    color: #e4e4e7;
+    padding: 8px 12px;
+    border-left: 2.5px solid rgba(255, 255, 255, 0.48);
+    background: var(--surface-subtle);
+    border-radius: 0 12px 12px 0;
+    color: #e5e5ea;
   }
   .bot-msg hr {
     border: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    border-top: 0.5px solid var(--hairline);
     margin: 12px 0;
   }
   .md-code-wrap {
     margin: 8px 0;
-    border-radius: 12px;
+    border-radius: 14px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(0, 0, 0, 0.55);
+    border: 0.5px solid var(--hairline);
+    background: var(--surface-subtle);
   }
   .md-code-lang {
     font-family: "SF Mono", Menlo, monospace;
@@ -287,18 +408,17 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #a1a1aa;
-    padding: 5px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.04);
-    text-shadow: none;
+    color: var(--label-tertiary);
+    padding: 6px 12px;
+    border-bottom: 0.5px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
   }
   .bot-msg pre {
     margin: 8px 0;
     padding: 10px 12px;
-    border-radius: 12px;
-    background: rgba(0, 0, 0, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    background: var(--surface-subtle);
+    border: 0.5px solid var(--hairline);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     font-family: "SF Mono", Menlo, monospace;
@@ -307,7 +427,6 @@
     line-height: 1.45;
     letter-spacing: 0;
     color: #f4f4f5;
-    text-shadow: none;
   }
   .md-code-wrap pre {
     margin: 0;
@@ -326,9 +445,9 @@
     margin: 8px 0;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(15, 15, 22, 0.45);
+    border-radius: 14px;
+    border: 0.5px solid var(--hairline);
+    background: var(--surface-subtle);
   }
   .bot-msg table {
     width: 100%;
@@ -336,26 +455,25 @@
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.2px;
-    text-shadow: none;
   }
   .bot-msg th,
   .bot-msg td {
-    padding: 7px 10px;
+    padding: 8px 10px;
     text-align: left;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 0.5px solid rgba(255, 255, 255, 0.09);
     vertical-align: top;
   }
   .bot-msg th {
     font-weight: 700;
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.06);
+    color: var(--label);
+    background: rgba(255, 255, 255, 0.05);
     white-space: nowrap;
   }
   .bot-msg tr:last-child td {
     border-bottom: none;
   }
   code {
-    background: rgba(0, 0, 0, 0.45);
+    background: var(--surface);
     padding: 2px 6px;
     border-radius: 6px;
     font-family: "SF Mono", Menlo, monospace;
@@ -365,127 +483,139 @@
     text-transform: none;
     letter-spacing: 0;
   }
+
+  /* Actions & primary commit button */
   .action-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-top: 10px;
+    margin-top: 12px;
   }
   .action-preview {
-    background: rgba(15, 15, 22, 0.55);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 14px;
-    padding: 10px 14px;
-    font-size: 15px;
-    color: #f4f4f5;
+    background: var(--surface);
+    border: 0.5px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 11px 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--label);
     text-transform: none;
     letter-spacing: 0;
   }
   .commit-btn {
     margin-top: 12px;
     width: 100%;
-    padding: 13px 16px;
-    border-radius: 16px;
-    border: 1px solid rgba(191, 90, 242, 0.55);
-    background: linear-gradient(135deg, rgba(94, 92, 230, 0.45), rgba(191, 90, 242, 0.45));
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    color: #ffffff;
+    padding: 13px 18px;
+    border-radius: 999px;
+    border: none;
+    background: var(--btn-bg);
+    color: var(--btn-fg);
     font-size: 15px;
     font-weight: 600;
     font-family: inherit;
     text-align: center;
     text-transform: none;
-    letter-spacing: 0;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-    transition: transform 0.2s var(--ios-spring), background 0.28s ease, border-color 0.28s ease, color 0.28s ease, box-shadow 0.28s ease;
+    letter-spacing: -0.1px;
+    cursor: pointer;
+    transition: transform 0.2s var(--ios-spring), background 0.25s ease, color 0.25s ease, opacity 0.2s ease;
   }
   .commit-btn:active {
-    transform: scale(0.975);
+    transform: scale(0.97);
+    opacity: 0.85;
   }
   .commit-btn.committed {
-    border-color: rgba(48, 209, 88, 0.55);
-    background: rgba(48, 209, 88, 0.25);
-    color: #30d158;
-    box-shadow: none;
+    background: var(--ios-green);
+    color: var(--btn-fg);
   }
   .commit-btn.failed {
-    border-color: rgba(255, 69, 58, 0.55);
-    background: rgba(255, 69, 58, 0.25);
-    color: #ff9f9a;
-    box-shadow: none;
+    background: var(--ios-red);
+    color: var(--label);
   }
   .fallback-box {
     margin-top: 10px;
     width: 100%;
     height: 46px;
     padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(0, 0, 0, 0.65);
-    color: #ffffff;
+    border-radius: 14px;
+    border: 0.5px solid var(--hairline-strong);
+    background: var(--surface-subtle);
+    color: var(--label);
     font-family: "SF Mono", monospace;
     font-size: 16px;
   }
+
   @keyframes typingPulse {
-    0%, 100% { opacity: 0.45; }
-    50% { opacity: 0.95; }
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 0.9; }
   }
   .typing {
-    color: #d4d4d8;
-    font-size: 15px;
-    font-style: italic;
-    animation: typingPulse 1.4s ease-in-out infinite;
+    color: var(--label-tertiary);
+    font-size: 14px;
+    font-weight: 500;
+    animation: typingPulse 1.3s ease-in-out infinite;
   }
+
+  /* Floating iOS bottom input dock */
   .input-dock {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 3;
-    padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
-    background: rgba(5, 5, 8, 0.65);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    pointer-events: none;
+    padding: 20px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 58%, rgba(0, 0, 0, 0));
   }
   .file-preview-bar {
     display: none;
+    pointer-events: auto;
     align-items: center;
     justify-content: space-between;
-    background: rgba(25, 25, 36, 0.72);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(191, 90, 242, 0.45);
-    color: #f4f4f5;
+    background: rgba(28, 28, 30, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 0.5px solid var(--hairline-strong);
+    color: var(--label);
     font-size: 13px;
-    padding: 6px 12px;
-    border-radius: 12px;
+    font-weight: 500;
+    padding: 8px 12px 8px 14px;
+    border-radius: 999px;
     margin-bottom: 8px;
   }
   .file-clear-btn {
-    background: none;
     border: none;
-    color: #ff9f9a;
-    font-size: 16px;
-    font-weight: 700;
-    padding: 0 4px;
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--label);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    transition: transform 0.18s var(--ios-spring), background 0.2s ease;
+  }
+  .file-clear-btn:active {
+    transform: scale(0.88);
+    background: rgba(255, 255, 255, 0.26);
   }
   .input-pill {
+    pointer-events: auto;
     display: flex;
     align-items: center;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 24px;
+    background: rgba(28, 28, 30, 0.88);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 0.5px solid var(--hairline);
+    border-radius: 999px;
     padding: 6px;
     transition: border-color 0.25s ease, background 0.25s ease;
   }
   .input-pill:focus-within {
-    border-color: rgba(255, 255, 255, 0.3);
-    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.34);
+    background: rgba(34, 34, 38, 0.92);
   }
   .attach-btn {
     border: none;
@@ -495,16 +625,16 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.12);
-    color: #f4f4f5;
-    font-size: 20px;
-    font-weight: 500;
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--label);
     flex-shrink: 0;
+    cursor: pointer;
+    padding: 0;
     transition: transform 0.2s var(--ios-spring), background 0.2s ease;
   }
   .attach-btn:active {
     transform: scale(0.88);
-    background: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.26);
   }
   .input-pill input[type="text"] {
     flex: 1;
@@ -512,11 +642,14 @@
     background: transparent;
     border: none;
     outline: none;
-    color: #ffffff;
+    color: var(--label);
     font-size: 16px;
     font-family: inherit;
+    padding-left: 2px;
   }
-  .input-pill input[type="text"]::placeholder { color: #a1a1aa; }
+  .input-pill input[type="text"]::placeholder {
+    color: var(--label-tertiary);
+  }
   .send-btn {
     border: none;
     display: flex;
@@ -525,17 +658,17 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #5e5ce6, #bf5af2);
-    color: #ffffff;
-    font-weight: 700;
-    font-size: 17px;
-    opacity: 0.35;
+    background: rgba(255, 255, 255, 0.16);
+    color: rgba(255, 255, 255, 0.38);
     flex-shrink: 0;
-    transform: scale(0.9);
-    transition: opacity 0.22s ease, transform 0.25s var(--ios-spring);
+    padding: 0;
+    cursor: pointer;
+    transform: scale(0.92);
+    transition: background 0.22s ease, color 0.22s ease, transform 0.25s var(--ios-spring);
   }
   .send-btn.on {
-    opacity: 1;
+    background: var(--btn-bg);
+    color: var(--btn-fg);
     transform: scale(1);
   }
   .send-btn.on:active {
@@ -544,12 +677,14 @@
 </style>
 </head>
 <body>
-  <div class="bg-layer"></div>
-  <div class="bg-dim"></div>
+  <div id="thinkingAura" class="thinking-aura" aria-hidden="true"></div>
 
   <div id="app">
     <div class="header">
-      <div class="header-left"><span id="orb" class="orb"></span> Asszisztens <span id="ctxBadge" class="ctx-badge"></span></div>
+      <div class="header-left">
+        <span id="orb" class="orb" aria-hidden="true"><span class="orb-highlight"></span></span>
+        <span>Asszisztens</span>
+      </div>
       <div class="header-actions">
         <button type="button" class="pill-btn" onclick="attachFromClipboard()">Vágólap</button>
         <button id="saveMemBtn" type="button" class="pill-btn" onclick="commitToClipboard()">Mentés</button>
@@ -564,13 +699,25 @@
   <div class="input-dock">
     <div id="filePreviewBar" class="file-preview-bar">
       <span id="filePreviewName"></span>
-      <button type="button" class="file-clear-btn" onclick="clearAttachment()">×</button>
+      <button type="button" class="file-clear-btn" aria-label="Csatolmány törlése" onclick="clearAttachment()">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
     </div>
     <div class="input-pill">
       <input id="fileInp" type="file" accept="image/*,application/pdf" style="display:none">
-      <button id="attachBtn" class="attach-btn" type="button" onclick="document.getElementById('fileInp').click()">+</button>
+      <button id="attachBtn" class="attach-btn" type="button" aria-label="Fájl csatolása" onclick="document.getElementById('fileInp').click()">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <path d="M9 3.25V14.75M3.25 9H14.75" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+        </svg>
+      </button>
       <input id="inp" type="text" enterkeyhint="send" placeholder="Írj vagy csatolj fájlt..." autocomplete="off">
-      <button id="btn" class="send-btn" type="button">↑</button>
+      <button id="btn" class="send-btn" type="button" aria-label="Küldés">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8 13V3.25M8 3.25L3.75 7.5M8 3.25L12.25 7.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -591,7 +738,6 @@
     var parsedCfg = null;
     var DEVICE_CONTEXT = "";
     var DEBUG_ERR = "";
-    var ctxStatus = "";
 
     try {
       var params = new URLSearchParams(window.location.search);
@@ -617,19 +763,12 @@
           DEVICE_CONTEXT = fromBase64Url(ctxTrim).trim();
           if (DEVICE_CONTEXT) {
             try { localStorage.setItem("ai_ctx", DEVICE_CONTEXT); } catch (e) {}
-            ctxStatus = "• ctx OK";
-          } else {
-            ctxStatus = "• nincs ctx (üres dekód)";
           }
         } catch (ctxErr) {
-          ctxStatus = "• ctx hiba";
           DEBUG_ERR = "ctx dekódolási hiba: " + ctxErr.message + " | hossz: " + ctxTrim.length + " | eleje: " + ctxTrim.slice(0, 30) + " | vége: " + ctxTrim.slice(-20);
         }
-      } else if (params.has("ctx")) {
-        ctxStatus = "• nincs ctx (üres param)";
-      } else {
+      } else if (!params.has("ctx")) {
         try { DEVICE_CONTEXT = localStorage.getItem("ai_ctx") || ""; } catch (e) {}
-        ctxStatus = DEVICE_CONTEXT ? "• ctx OK (cache)" : "• nincs ctx (nincs param)";
       }
 
       if (!k1 && !localStorage.getItem("ai_cfg") && !DEBUG_ERR) {
@@ -637,7 +776,6 @@
       }
     } catch (e) {
       DEBUG_ERR = "Paraméter hiba: " + e.message;
-      ctxStatus = "• ctx hiba";
     } finally {
       if (window.location.search) {
         try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
@@ -665,11 +803,7 @@
     var btn = document.getElementById("btn");
     var chat = document.getElementById("chat");
     var orb = document.getElementById("orb");
-
-    var badge = document.getElementById("ctxBadge");
-    if (badge) {
-      badge.textContent = ctxStatus || (DEVICE_CONTEXT ? "• ctx OK" : "• nincs ctx");
-    }
+    var thinkingAura = document.getElementById("thinkingAura");
 
     function updateSendBtn() {
       btn.classList.toggle("on", !busy && (inp.value.trim().length > 0 || attachedFile !== null));
@@ -1034,6 +1168,42 @@
       }
 
       return '<div class="md-body">' + out.join("") + "</div>";
+    }
+
+    function applyStaggerReveal(container) {
+      var targets = [];
+      var mdBody = container.querySelector(".md-body");
+      if (mdBody) {
+        var children = mdBody.children;
+        for (var i = 0; i < children.length; i++) {
+          var el = children[i];
+          if (el.tagName === "UL" || el.tagName === "OL") {
+            var items = el.querySelectorAll(":scope > li");
+            if (items.length > 0) {
+              for (var k = 0; k < items.length; k++) {
+                targets.push({ el: items[k], step: 55 });
+              }
+            } else {
+              targets.push({ el: el, step: 85 });
+            }
+          } else {
+            targets.push({ el: el, step: 85 });
+          }
+        }
+      }
+      var extras = container.querySelectorAll(".action-preview, .commit-btn");
+      for (var j = 0; j < extras.length; j++) {
+        targets.push({ el: extras[j], step: 85 });
+      }
+
+      var delay = 0;
+      for (var t = 0; t < targets.length; t++) {
+        var target = targets[t].el;
+        target.classList.add("block-reveal");
+        target.style.animationDelay = delay + "ms";
+        var inc = delay < 650 ? targets[t].step : 30;
+        delay = Math.min(delay + inc, 1200);
+      }
     }
 
     function scrollToBottom(smooth) {
@@ -1458,6 +1628,7 @@
       inp.value = "";
       clearAttachment();
       orb.classList.add("loading");
+      if (thinkingAura) thinkingAura.classList.add("active");
       scrollToBottom(true);
 
       var bDiv = null;
@@ -1487,7 +1658,7 @@
         }
 
         bDiv = document.createElement("div");
-        bDiv.className = "bot-msg reveal-down";
+        bDiv.className = "bot-msg";
         var html = renderMarkdown(result.reply);
 
         if (result.badge) {
@@ -1505,17 +1676,19 @@
         }
 
         bDiv.innerHTML = html;
+        applyStaggerReveal(bDiv);
         chat.appendChild(bDiv);
       } catch (err) {
         tDiv.remove();
         var eDiv = document.createElement("div");
-        eDiv.className = "bot-msg reveal-down";
+        eDiv.className = "bot-msg block-reveal";
         eDiv.textContent = "Hiba: " + err.message;
         chat.appendChild(eDiv);
       }
 
       busy = false;
       orb.classList.remove("loading");
+      if (thinkingAura) thinkingAura.classList.remove("active");
       updateSendBtn();
       if (bDiv) {
         var rect = bDiv.getBoundingClientRect();
