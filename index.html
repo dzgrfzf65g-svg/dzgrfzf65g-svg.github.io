@@ -785,6 +785,7 @@
 
   <script>
     var API_HOST = "generativelanguage.googleapis.com";
+    var TAVILY_SEARCH_URL = "https://api.tavily.com/search";
     var ROUTER_MODEL = "gemini-3.5-flash-lite";
     var PRO_MODEL = "gemini-3.8-flash";
 
@@ -797,27 +798,54 @@
       return new TextDecoder("utf-8").decode(bytes);
     }
 
-    var parsedCfg = null;
+    var savedCfg = {};
+    try { savedCfg = JSON.parse(localStorage.getItem("ai_cfg") || "{}"); } catch (e) {}
+    if (!savedCfg || typeof savedCfg !== "object") savedCfg = {};
+
     var DEVICE_CONTEXT = "";
     var DEBUG_ERR = "";
+
+    var resolvedFreeKey = savedCfg.FREE_KEY ? String(savedCfg.FREE_KEY).trim() : "";
+    var resolvedTavilyKey = "";
+    if (savedCfg.TAVILY_KEY) {
+      resolvedTavilyKey = String(savedCfg.TAVILY_KEY).trim();
+    } else if (savedCfg.SEARCH_KEY && String(savedCfg.SEARCH_KEY).trim().indexOf("tvly-") === 0) {
+      resolvedTavilyKey = String(savedCfg.SEARCH_KEY).trim();
+    }
 
     try {
       var params = new URLSearchParams(window.location.search);
       var k1 = params.get("k1");
       var k2 = params.get("k2");
+      var tvlyParam = params.get("tvly");
       var ctxParam = params.get("ctx");
       var ctxTrim = ctxParam ? ctxParam.trim() : "";
+      var cfgChanged = false;
 
-      if (k1) {
-        parsedCfg = {
-          FREE_KEY: k1.trim(),
-          SEARCH_KEY: (k2 || k1).trim(),
+      if (k1 !== null && k1.trim()) {
+        resolvedFreeKey = k1.trim();
+        cfgChanged = true;
+      }
+
+      if (tvlyParam !== null && tvlyParam.trim()) {
+        resolvedTavilyKey = tvlyParam.trim();
+        cfgChanged = true;
+      } else if (k2 !== null && k2.trim()) {
+        resolvedTavilyKey = k2.trim();
+        cfgChanged = true;
+      }
+
+      if (cfgChanged) {
+        var newCfg = {
+          FREE_KEY: resolvedFreeKey,
+          TAVILY_KEY: resolvedTavilyKey,
           TEXT_MODEL: ROUTER_MODEL,
           PRO_MODEL: PRO_MODEL,
           MAX_HISTORY: 6,
           BRIDGE_PREFIX: "AI_BRIDGE_V1::"
         };
-        try { localStorage.setItem("ai_cfg", JSON.stringify(parsedCfg)); } catch (e) {}
+        try { localStorage.setItem("ai_cfg", JSON.stringify(newCfg)); } catch (e) {}
+        savedCfg = newCfg;
       }
 
       if (ctxTrim) {
@@ -833,8 +861,8 @@
         try { DEVICE_CONTEXT = localStorage.getItem("ai_ctx") || ""; } catch (e) {}
       }
 
-      if (!k1 && !localStorage.getItem("ai_cfg") && !DEBUG_ERR) {
-        DEBUG_ERR = "Hiányzó paraméterek: " + window.location.pathname;
+      if (!resolvedFreeKey && !DEBUG_ERR) {
+        DEBUG_ERR = "Hiányzó k1 API-kulcs: " + window.location.pathname;
       }
     } catch (e) {
       DEBUG_ERR = "Paraméter hiba: " + e.message;
@@ -844,14 +872,14 @@
       }
     }
 
-    var savedCfg = {};
-    try { savedCfg = JSON.parse(localStorage.getItem("ai_cfg") || "{}"); } catch (e) {}
-
-    var CFG = parsedCfg || savedCfg || {};
-    CFG.TEXT_MODEL = ROUTER_MODEL;
-    CFG.PRO_MODEL = PRO_MODEL;
-    if (CFG.FREE_KEY) CFG.FREE_KEY = String(CFG.FREE_KEY).trim();
-    if (CFG.SEARCH_KEY) CFG.SEARCH_KEY = String(CFG.SEARCH_KEY).trim();
+    var CFG = {
+      FREE_KEY: resolvedFreeKey,
+      TAVILY_KEY: resolvedTavilyKey,
+      TEXT_MODEL: ROUTER_MODEL,
+      PRO_MODEL: PRO_MODEL,
+      MAX_HISTORY: savedCfg.MAX_HISTORY || 6,
+      BRIDGE_PREFIX: savedCfg.BRIDGE_PREFIX || "AI_BRIDGE_V1::"
+    };
 
     var historyList = [];
     try { historyList = JSON.parse(localStorage.getItem("ai_history") || "[]"); } catch (e) {}
@@ -1640,7 +1668,8 @@
         "DÖNTÉSI SZABÁLYOK:",
         "A) SZÖVEGES FELADAT, GONDOLKODÁS VAGY KERESÉS -> 'route_to_pro': true",
         "   - Minden olyan kérésre, ami NEM konkrét telefonos művelet (szövegírás, levél/üzenet fogalmazása, átfogalmazás, fordítás, összefoglalás, elemzés, magyarázat, ötletelés, általános kérdés, vagy friss internetes adat keresése), KÖTELEZŐ 'route_to_pro': true értéket adni!",
-        "   - Ha friss, valós idejű internetes adat kell (időjárás, hírek, árfolyam, nyitvatartás, sporteredmény), állítsd 'needs_search': true értékre és töltsd ki a 'search_query' mezőt. Szövegírásnál/összefoglalásnál 'needs_search': false.",
+        "   - Csak akkor állítsd 'needs_search': true értékre, ha valóban friss, valós idejű vagy külső webes adat kell (időjárás, hírek, árfolyam, nyitvatartás, sporteredmény, aktuális árak/események). Időtálló kérdéseknél, szövegírásnál, fordításnál és összefoglalásnál 'needs_search': false.",
+        "   - Ha 'needs_search': true, töltsd ki a 'search_query' mezőt egy tömör, lényegre törő keresőkifejezéssel (helyi/magyar témánál magyarul), és állítsd a 'search_topic' mezőt friss híreknél/sporteredményeknél/közéletnél 'news' értékre, minden másnál (időjárás, árfolyam, nyitvatartás, általános webkeresés) 'general' értékre.",
         "   - Ha 'route_to_pro': true, hagyd az 'actions' tömböt üresen ([]) és a 'reply' mezőt üresen (\"\"), mert a nagyobb modell fog válaszolni.",
         "",
         "B) EGYSZERŰ ADATLEKÉRDEZÉS A FENTI LISTÁBÓL -> 'route_to_pro': false, 'actions': []",
@@ -1656,6 +1685,7 @@
         '  "route_to_pro": boolean,',
         '  "needs_search": boolean,',
         '  "search_query": "keresőkifejezés ha needs_search true, különben üres",',
+        '  "search_topic": "general",',
         '  "actions": [',
         "    {",
         '      "index": 1,',
@@ -1736,10 +1766,91 @@
       return json;
     }
 
-    async function askGemini(userText, fileData) {
-      if (!CFG.FREE_KEY) throw new Error("Hiányzó API-kulcs. Nézd meg a fenti piros sort!");
+    async function tavilySearch(query, topic) {
+      var tvlyKey = String(CFG.TAVILY_KEY || "").trim();
+      if (!tvlyKey) {
+        throw new Error("[TAVILY] Hiányzik a Tavily API-kulcs. Add meg a Shortcut URL-ben a k2=tvly-... (vagy tvly=...) paraméterben!");
+      }
+      if (tvlyKey.indexOf("tvly-") !== 0) {
+        throw new Error("[TAVILY] A megadott k2/Tavily kulcs nem 'tvly-' kezdetű. Cseréld le a Shortcut URL-ben a Tavily API-kulcsodra!");
+      }
+
+      var cleanQuery = String(query || "").trim().slice(0, 1500);
+      if (!cleanQuery) {
+        throw new Error("[TAVILY] Üres keresőkifejezés.");
+      }
+
+      var cleanTopic = topic === "news" ? "news" : "general";
+
+      var res;
+      try {
+        res = await fetch(TAVILY_SEARCH_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + tvlyKey
+          },
+          body: JSON.stringify({
+            query: cleanQuery,
+            search_depth: "basic",
+            topic: cleanTopic,
+            max_results: 5,
+            include_answer: false
+          })
+        });
+      } catch (netErr) {
+        throw new Error("[TAVILY] Hálózati/CORS hiba: " + netErr.message + " (ellenőrizd a Tavily kulcsot és a kapcsolatot)");
+      }
+
+      var rawText = "";
+      try {
+        rawText = await res.text();
+      } catch (readErr) {
+        throw new Error("[TAVILY] Válasz olvasási hiba (HTTP " + res.status + "): " + readErr.message);
+      }
+
+      var json = null;
+      if (rawText) {
+        try { json = JSON.parse(rawText); } catch (e) {}
+      }
+
+      if (!res.ok) {
+        if (res.status === 401) {
+          throw new Error("[TAVILY] Érvénytelen Tavily API-kulcs (HTTP 401). Ellenőrizd a k2 paramétert.");
+        }
+        if (res.status === 429) {
+          throw new Error("[TAVILY] Átmeneti keresési limit (HTTP 429). Próbáld újra egy perc múlva.");
+        }
+        if (res.status === 432 || res.status === 433) {
+          throw new Error("[TAVILY] Elfogyott a havi Tavily kreditkeret (HTTP " + res.status + ").");
+        }
+        var errDetail = (json && ((json.detail && (json.detail.error || json.detail)) || json.error || json.message)) || rawText.slice(0, 200);
+        throw new Error("[TAVILY] HTTP " + res.status + ": " + (typeof errDetail === "string" ? errDetail : JSON.stringify(errDetail)));
+      }
+
+      if (!json || !Array.isArray(json.results)) {
+        throw new Error("[TAVILY] Váratlan válaszformátum.");
+      }
+
+      return json.results;
+    }
+
+    function formatTavilyResults(results) {
+      if (!Array.isArray(results) || results.length === 0) {
+        return "(A webes keresés nem adott vissza találatot.)";
+      }
+      return results.slice(0, 5).map(function(r, idx) {
+        var title = String(r.title || ("Forrás " + (idx + 1))).trim();
+        var url = String(r.url || "").trim();
+        var pub = r.published_date ? " | Dátum: " + String(r.published_date).trim() : "";
+        var content = String(r.content || "").replace(/\s+/g, " ").trim().slice(0, 1200);
+        return "[" + (idx + 1) + "] " + title + pub + "\nURL: " + url + "\nTartalom: " + content;
+      }).join("\n\n");
+    }
+
+    async function askGemini(userText, fileData, onStatus) {
+      if (!CFG.FREE_KEY) throw new Error("Hiányzó k1 API-kulcs. Add át a Shortcut URL-ben!");
       var freeKey = String(CFG.FREE_KEY).trim();
-      var proKey = String(CFG.SEARCH_KEY || CFG.FREE_KEY).trim();
       var textModel = CFG.TEXT_MODEL || ROUTER_MODEL;
       var proModel = CFG.PRO_MODEL || PRO_MODEL;
 
@@ -1748,7 +1859,7 @@
           { text: userText || "Elemezd ezt a fájlt és foglald össze a lényegét magyarul!" },
           { inline_data: { mime_type: fileData.mimeType, data: fileData.base64 } }
         ];
-        var fData = await apiFetchJson("FILE", buildApiUrl(proModel, proKey), {
+        var fData = await apiFetchJson("FILE", buildApiUrl(proModel, freeKey), {
           system_instruction: { parts: [{ text: buildRouterPrompt() + "\nMegjegyzés: Csatolt fájlt elemzel. Ha a felhasználó csak kérdést tett fel vagy összefoglalást kért, válaszolj részletesen a 'reply' mezőben ('route_to_pro': false, 'actions': [])." }] },
           contents: historyList.concat([{ role: "user", parts: userParts }]),
           generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 2500 }
@@ -1784,7 +1895,7 @@
         var retrySucceeded = false;
         var retryErrMsg = "";
         try {
-          var retryData = await apiFetchJson("RETRY", buildApiUrl(proModel, proKey), {
+          var retryData = await apiFetchJson("RETRY", buildApiUrl(proModel, freeKey), {
             system_instruction: {
               parts: [{
                 text: buildRouterPrompt() + "\nKRITIKUS JAVÍTÁS: Az előző válaszodban végrehajtott műveletet állítottál, de az 'actions' tömb üres maradt! Ha konkrét eszközművelet (1–12. index) kell, KÖTELEZŐ kitölteni az 'actions' tömböt (pl. time: '08:00'). Ha mégsem kell eszközművelet, fogalmazz úgy, hogy ne tűnjön végrehajtottnak."
@@ -1815,32 +1926,35 @@
       }
 
       if (decision.route_to_pro || decision.needs_search) {
-        var pBody = {
-          system_instruction: {
-            parts: [{
-              text: "Te egy intelligens, precíz magyar személyi asszisztens vagy. Segíts szövegírásban, átfogalmazásban, összefoglalásban, fordításban és elemzésben világos, természetes magyar nyelven. Jelenlegi helyi idő: " + getLocalIsoString()
-            }]
-          },
-          contents: historyList.concat([{
-            role: "user",
-            parts: [{
-              text: decision.needs_search
-                ? userText + "\n(Keresési fókusz: " + decision.search_query + "). Válaszolj tömören magyarul a friss adatok alapján."
-                : userText
-            }]
-          }]),
-          generationConfig: { temperature: decision.needs_search ? 0.5 : 0.65, maxOutputTokens: 3000 }
-        };
+        var isSearch = !!decision.needs_search;
+        var promptUserText = userText;
+        var sysText = "Te egy intelligens, precíz magyar személyi asszisztens vagy. Segíts szövegírásban, átfogalmazásban, összefoglalásban, fordításban és elemzésben világos, természetes magyar nyelven. Jelenlegi helyi idő: " + getLocalIsoString();
 
-        if (decision.needs_search) {
-          pBody.tools = [{ google_search: {} }];
+        if (isSearch) {
+          if (typeof onStatus === "function") onStatus("Keresés a weben...");
+          var searchQuery = String(decision.search_query || userText).trim();
+          var searchTopic = decision.search_topic === "news" ? "news" : "general";
+          var searchResults = await tavilySearch(searchQuery, searchTopic);
+          var formattedSources = formatTavilyResults(searchResults);
+
+          if (typeof onStatus === "function") onStatus("Válasz összeállítása...");
+          sysText = "Te egy intelligens, precíz magyar személyi asszisztens vagy. Válaszolj tömören, érthetően és kizárólag a megadott friss webes találatok (Tavily) alapján magyar nyelven. Ne találj ki olyan tényt, számot vagy dátumot, ami nem szerepel a találatokban; ha a források nem elégségesek, jelezd ezt őszintén. A használt forrásokat tüntesd fel kattintható Markdown linkként ([Oldal neve](URL)), kizárólag a kapott URL-ekkel. Jelenlegi helyi idő: " + getLocalIsoString();
+          promptUserText = userText +
+            "\n\nKERESÉSI LEKÉRDEZÉS: " + searchQuery +
+            "\n\nFRISS WEBES TALÁLATOK (Tavily):\n" + formattedSources;
         }
 
-        var pData = await apiFetchJson("PRO", buildApiUrl(proModel, proKey), pBody);
+        var pBody = {
+          system_instruction: { parts: [{ text: sysText }] },
+          contents: historyList.concat([{ role: "user", parts: [{ text: promptUserText }] }]),
+          generationConfig: { temperature: isSearch ? 0.3 : 0.65, maxOutputTokens: 3000 }
+        };
+
+        var pData = await apiFetchJson("PRO", buildApiUrl(proModel, freeKey), pBody);
         var pReply = extractCandidateText(pData) || "Nem sikerült választ generálni.";
         return {
           reply: pReply,
-          badge: decision.needs_search ? "🌐 Google Keresés" : "✨ Gemini Pro",
+          badge: isSearch ? "🌐 Tavily Keresés" : "✨ Gemini 3.8",
           actions: []
         };
       }
@@ -1897,7 +2011,9 @@
 
       var bDiv = null;
       try {
-        var result = await askGemini(val, currentFile);
+        var result = await askGemini(val, currentFile, function(statusText) {
+          if (tDiv && tDiv.parentNode) tDiv.textContent = statusText;
+        });
         tDiv.remove();
 
         if (result.actions && result.actions.length > 0) {
