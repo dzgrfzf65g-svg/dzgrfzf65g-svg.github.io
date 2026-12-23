@@ -319,6 +319,28 @@
     display: none;
     background: rgba(255, 69, 58, 0.16);
     border: 0.5px solid rgba(255, 69, 58, 0.45);
+    color: #ff9f9a;
+    padding: 10px 12px;
+    border-radius: 14px;
+    font-size: 12px;
+    word-break: break-all;
+    margin-bottom: 14px;
+  }
+  #chat {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  @keyframes userBubbleIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0) scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
   /* Per-paragraph / per-block reveal animation (WebKit-biztos: nincs opacity:0 alap vagy forwards ragadás) */
   @keyframes blockRevealIn {
     0% {
@@ -354,8 +376,7 @@
     font-size: 16px;
     line-height: 1.45;
     transform-origin: bottom right;
-    animation: userBubbleIn 0.36s var(--ios-spring) forwards;
-    will-change: transform, opacity;
+    animation: userBubbleIn 0.36s var(--ios-spring) backwards;
   }
   .file-tag {
     display: inline-block;
@@ -380,23 +401,6 @@
     color: var(--label-secondary);
     overflow-wrap: break-word;
     word-wrap: break-word;
-  }
-
-  /* Per-paragraph / per-block reveal animation */
-  @keyframes fadeInBlock {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  @keyframes driftDownBlock {
-    from { transform: translate3d(0, -20px, 0); }
-    to { transform: translate3d(0, 0, 0); }
-  }
-  .block-reveal {
-    opacity: 0;
-    animation:
-      fadeInBlock 0.26s ease-out forwards,
-      driftDownBlock 0.54s cubic-bezier(0.18, 0.62, 0.32, 1) forwards;
-    will-change: transform, opacity;
   }
 
   .bot-msg strong { font-weight: 800; color: var(--label); }
@@ -1395,6 +1399,28 @@
     if (historyList.length > 0) {
       document.getElementById("welcome").style.display = "none";
       historyList.forEach(function(item) {
+        var txt = (item.parts && item.parts[0] && item.parts[0].text) || "";
+        if (!txt) return;
+        var div = document.createElement("div");
+        div.className = item.role === "user" ? "user-msg" : "bot-msg";
+        div.innerHTML = item.role === "user" ? formatText(txt) : renderMarkdown(txt);
+        chat.appendChild(div);
+      });
+    }
+
+    function isEmptyState() {
+      return chat.children.length === 0 && !DEBUG_ERR;
+    }
+
+    function syncEmptyState() {
+      var empty = isEmptyState();
+      document.documentElement.classList.toggle("is-empty", empty);
+      if (empty) {
+        if (appEl) appEl.scrollTo({ top: 0, behavior: "auto" });
+        if (window.scrollY !== 0) window.scrollTo(0, 0);
+      }
+    }
+
     var touchStartX = 0;
     var touchStartY = 0;
     var lastTouchX = 0;
