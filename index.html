@@ -166,11 +166,11 @@
     bottom: 0;
     z-index: 10;
     pointer-events: none;
-    padding: 18px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 58%, rgba(0, 0, 0, 0));
+    padding: 28px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.98) 64%, rgba(0, 0, 0, 0.72) 82%, rgba(0, 0, 0, 0));
   }
   html.kb-open .input-dock {
-    padding: 14px 14px 10px 14px;
+    padding: 22px 14px 10px 14px;
   }
   .header-left {
     display: flex;
@@ -2624,9 +2624,12 @@
         "",
         "DÖNTÉSI SZABÁLYOK:",
         "A) SZÖVEGES FELADAT, GONDOLKODÁS VAGY KERESÉS -> 'route_to_pro': true",
-        "   - Minden olyan kérésre, ami NEM konkrét telefonos művelet (szövegírás, levél/üzenet fogalmazása, átfogalmazás, fordítás, összefoglalás, elemzés, magyarázat, ötletelés, általános kérdés, vagy friss internetes adat keresése), KÖTELEZŐ 'route_to_pro': true értéket adni!",
-        "   - Csak akkor állítsd 'needs_search': true értékre, ha valóban friss, valós idejű vagy külső webes adat kell (időjárás, hírek, árfolyam, nyitvatartás, sporteredmény, aktuális árak/események). Időtálló kérdéseknél, szövegírásnál, fordításnál és összefoglalásnál 'needs_search': false.",
-        "   - Ha 'needs_search': true, töltsd ki a 'search_query' mezőt egy tömör, lényegre törő keresőkifejezéssel (helyi/magyar témánál magyarul), és állítsd a 'search_topic' mezőt friss híreknél/sporteredményeknél/közéletnél 'news' értékre, minden másnál (időjárás, árfolyam, nyitvatartás, általános webkeresés) 'general' értékre.",
+        "   - Minden olyan kérésre, ami NEM konkrét telefonos művelet (szövegírás, levél/üzenet fogalmazása, átfogalmazás, fordítás, összefoglalás, elemzés, magyarázat, ötletelés, általános kérdés, vagy internetes adat keresése), KÖTELEZŐ 'route_to_pro': true értéket adni!",
+        "   - Állítsd 'needs_search': true értékre minden olyan esetben, amikor külső, friss, verziófüggő vagy bizonytalan tényre van szükség: időjárás, hírek, árfolyam, nyitvatartás, sporteredmény, árak/események, játékfrissítések és részletek (pl. Minecraft blokkok/fák/biómok/verziók), tech/szoftver/hardver hírek, filmek/sorozatok, termékek, új funkciók — vagy ha a felhasználó keresést kér ('keress rá', 'nézz utána'), illetve egy korábbi választ vitat/javít ('de van', 'nem igaz', 'pedig van'). A belső tudás elavult lehet, inkább keress rá!",
+        "   - Csak tiszta szövegírásnál, fordításnál, átfogalmazásnál, összefoglalásnál és biztosan időtálló alapfogalmaknál legyen 'needs_search': false.",
+        "   - KERESŐNYELV (NAGYON FONTOS): Alapértelmezetten MINDIG ANGOLUL írd a 'search_query' mezőt! Használj pontos angol kulcsszavakat, verzió- vagy évszámot (ha releváns), és többértelmű szavaknál adj meg szinonimát is (pl. 'OR'). KIZÁRÓLAG akkor legyen magyar a 'search_query', ha kifejezetten magyarországi vagy helyi témáról van szó (időjárás, hazai/győri boltok nyitvatartása, magyar hírek, hazai jog/szolgáltató/menetrend) vagy erősen indokolt.",
+        "   - 'search_topic': friss híreknél/sporteredményeknél/közéletnél 'news', minden másnál 'general'.",
+        "   - 'search_depth': alapértelmezetten 'basic'; ha viszont a felhasználó egy korábbi választ vitat/pontosít ('de van', 'nem igaz', 'keress rá újra'), konkrét verziószámra/snapshotra/patchre kérdez rá, vagy mélyebb hivatalos/wiki infó kell, állítsd 'advanced' értékre.",
         "   - Ha 'route_to_pro': true, hagyd az 'actions' tömböt üresen ([]) és a 'reply' mezőt üresen (\"\"), mert a nagyobb modell fog válaszolni.",
         "",
         "B) EGYSZERŰ ADATLEKÉRDEZÉS A FENTI LISTÁBÓL -> 'route_to_pro': false, 'actions': []",
@@ -2641,8 +2644,9 @@
         "{",
         '  "route_to_pro": boolean,',
         '  "needs_search": boolean,',
-        '  "search_query": "keresőkifejezés ha needs_search true, különben üres",',
+        '  "search_query": "angol keresőkifejezés (magyar csak hazai/helyi témánál), különben üres",',
         '  "search_topic": "general",',
+        '  "search_depth": "basic",',
         '  "actions": [',
         "    {",
         '      "index": 1,',
@@ -2723,7 +2727,7 @@
       return json;
     }
 
-    async function tavilySearch(query, topic) {
+    async function tavilySearch(query, topic, depth) {
       var tvlyKey = String(CFG.TAVILY_KEY || "").trim();
       if (!tvlyKey) {
         throw new Error("[TAVILY] Hiányzik a Tavily API-kulcs. Add meg a Shortcut URL-ben a k2=tvly-... (vagy tvly=...) paraméterben!");
@@ -2738,6 +2742,7 @@
       }
 
       var cleanTopic = topic === "news" ? "news" : "general";
+      var cleanDepth = depth === "advanced" ? "advanced" : "basic";
 
       var res;
       try {
@@ -2749,9 +2754,9 @@
           },
           body: JSON.stringify({
             query: cleanQuery,
-            search_depth: "basic",
+            search_depth: cleanDepth,
             topic: cleanTopic,
-            max_results: 5,
+            max_results: 7,
             include_answer: false
           })
         });
@@ -2796,13 +2801,30 @@
       if (!Array.isArray(results) || results.length === 0) {
         return "(A webes keresés nem adott vissza találatot.)";
       }
-      return results.slice(0, 5).map(function(r, idx) {
+      return results.slice(0, 7).map(function(r, idx) {
         var title = String(r.title || ("Forrás " + (idx + 1))).trim();
         var url = String(r.url || "").trim();
         var pub = r.published_date ? " | Dátum: " + String(r.published_date).trim() : "";
-        var content = String(r.content || "").replace(/\s+/g, " ").trim().slice(0, 1200);
+        var content = String(r.content || "").replace(/\s+/g, " ").trim().slice(0, 2000);
         return "[" + (idx + 1) + "] " + title + pub + "\nURL: " + url + "\nTartalom: " + content;
       }).join("\n\n");
+    }
+
+    function formatSearchBadge(prefix, query, depth) {
+      var clean = String(query || "").replace(/\s+/g, " ").trim();
+      if (clean.length > 85) clean = clean.slice(0, 84).trim() + "…";
+      return prefix + clean + (depth === "advanced" ? " (mély)" : "");
+    }
+
+    function buildSearchSystemPrompt() {
+      return "Te egy intelligens, precíz magyar személyi asszisztens vagy. " +
+        "Jelenlegi pontos helyi idő: " + getLocalIsoString() + ". " +
+        "FONTOS: A saját előzetes tudásod elavult lehet ehhez a dátumhoz képest (különösen játékfrissítések, új verziók, szoftverek, filmek, termékek és hírek terén). " +
+        "Válaszolj tömören, érthetően, magyar nyelven a megadott friss webes találatok (Tavily) alapján. " +
+        "A legfrissebb és hivatalos forrásokat (hivatalos weboldal, wiki, patch notes, dokumentáció) részesítsd előnyben a régi fórumokkal és mod-leírásokkal szemben. " +
+        "TILOS magabiztosan kijelenteni, hogy valami 'nem létezik' vagy 'csak mod/kiegészítő', ha a felhasználó új verzióra vagy konkrét dologra utal, illetve ha a találatok nem hivatalosak vagy hiányosak — ilyenkor jelezd őszintén, mit találtál és miben bizonytalan a találat. " +
+        "Ne találj ki tényt, számot vagy dátumot, ami nem szerepel a találatokban. " +
+        "A használt forrásokat tüntesd fel kattintható Markdown linkként ([Oldal neve](URL)), kizárólag a kapott URL-ekkel.";
     }
 
     async function askGemini(userText, fileData, onStatus) {
@@ -2810,14 +2832,23 @@
       var freeKey = String(CFG.FREE_KEY).trim();
       var textModel = CFG.TEXT_MODEL || ROUTER_MODEL;
       var proModel = CFG.PRO_MODEL || PRO_MODEL;
+      var explicitSearchRe = /(keress\s*r[aá]|n[eé]zz\s*ut[aá]na|netes\s*keres[eé]s|r[aá]keres|keresd\s*meg)/i;
+      var forceAdvancedRe = /(keress\s*r[aá]|n[eé]zz\s*ut[aá]na|netes\s*keres[eé]s|de\s*van|m[eé]gis\s*van|pedig\s*van|nem\s*igaz|t[eé]vedsz|van\s+ilyen|l[eé]tezik)/i;
 
       if (fileData) {
+        var filePromptText = userText || "Elemezd ezt a fájlt és foglald össze a lényegét magyarul!";
         var userParts = [
-          { text: userText || "Elemezd ezt a fájlt és foglald össze a lényegét magyarul!" },
+          { text: filePromptText },
           { inline_data: { mime_type: fileData.mimeType, data: fileData.base64 } }
         ];
+        var fileSystemText = buildRouterPrompt() +
+          "\nCSATOLT FÁJL / KÉP SZABÁLYOK:" +
+          "\n- Ha a kérés konkrét eszközművelet (1–12. index), töltsd ki az 'actions' tömböt ('needs_search': false)." +
+          "\n- Ha a fájl önmagában teljes (pl. Emlékeztetők képernyőfotó, számla, dokumentum összefoglalása vagy szövegfordítás), válaszolj részletesen a 'reply' mezőben ('route_to_pro': false, 'needs_search': false, 'actions': [])." +
+          "\n- HA viszont a képen/fájlban játék (pl. Minecraft), film, szoftver, hardver, termék, növény/állat vagy bármilyen olyan dolog szerepel, aminek a pontos neve, fajtája, verziója, ára vagy friss státusza külső/új infót igényelhet (vagy a felhasználó rákérdez/keresést kér), NE tippelj elavult memóriából! Állítsd 'route_to_pro': true és 'needs_search': true értékre, 'actions': [], és írj pontos ANGOL keresőkifejezést a 'search_query' mezőbe a képen látható vizuális jegyek és szinonimák alapján (magyarul csak hazai/helyi témánál!).";
+
         var fData = await apiFetchJson("FILE", buildApiUrl(proModel, freeKey), {
-          system_instruction: { parts: [{ text: buildRouterPrompt() + "\nMegjegyzés: Csatolt fájlt elemzel. Ha a felhasználó csak kérdést tett fel vagy összefoglalást kért, válaszolj részletesen a 'reply' mezőben ('route_to_pro': false, 'actions': [])." }] },
+          system_instruction: { parts: [{ text: fileSystemText }] },
           contents: historyList.concat([{ role: "user", parts: userParts }]),
           generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 2500 }
         });
@@ -2828,6 +2859,41 @@
         } catch (e) {
           throw new Error("[FILE JSON] Hibás JSON: " + fRaw.slice(0, 200));
         }
+
+        var fHasNoActions = !Array.isArray(fDecision.actions) || fDecision.actions.length === 0;
+        var fWantsSearch = (!!fDecision.needs_search || explicitSearchRe.test(userText || "")) && fHasNoActions;
+        if (fWantsSearch) {
+          var fSearchQuery = String(fDecision.search_query || userText || "").trim();
+          if (fSearchQuery) {
+            var fSearchTopic = fDecision.search_topic === "news" ? "news" : "general";
+            var fSearchDepth = (fDecision.search_depth === "advanced" || forceAdvancedRe.test(userText || "")) ? "advanced" : "basic";
+            if (typeof onStatus === "function") onStatus("Keresés a weben...");
+            var fResults = await tavilySearch(fSearchQuery, fSearchTopic, fSearchDepth);
+            var fSources = formatTavilyResults(fResults);
+
+            if (typeof onStatus === "function") onStatus("Válasz összeállítása...");
+            var fSearchParts = [
+              {
+                text: filePromptText +
+                  "\n\nKERESÉSI LEKÉRDEZÉS: " + fSearchQuery +
+                  "\n\nFRISS WEBES TALÁLATOK (Tavily):\n" + fSources
+              },
+              { inline_data: { mime_type: fileData.mimeType, data: fileData.base64 } }
+            ];
+            var fsData = await apiFetchJson("FILE_SEARCH", buildApiUrl(proModel, freeKey), {
+              system_instruction: { parts: [{ text: buildSearchSystemPrompt() + " Vesd össze a csatolt képen/fájlban látott vizuális részleteket a webes találatokkal!" }] },
+              contents: historyList.concat([{ role: "user", parts: fSearchParts }]),
+              generationConfig: { temperature: 0.3, maxOutputTokens: 3000 }
+            });
+            var fsReply = extractCandidateText(fsData) || "Nem sikerült választ generálni.";
+            return {
+              reply: fsReply,
+              badge: formatSearchBadge("📎🌐 Keresés: ", fSearchQuery, fSearchDepth),
+              actions: []
+            };
+          }
+        }
+
         return { reply: fDecision.reply || "Kész.", badge: "📎 Dokumentum elemzés", actions: normalizeActions(fDecision.actions || []) };
       }
 
@@ -2882,23 +2948,32 @@
         }
       }
 
+      if (!decision.needs_search && noActions && explicitSearchRe.test(userText)) {
+        decision.route_to_pro = true;
+        decision.needs_search = true;
+        if (!decision.search_query) decision.search_query = userText;
+      }
+
       if (decision.route_to_pro || decision.needs_search) {
         var isSearch = !!decision.needs_search;
         var promptUserText = userText;
-        var sysText = "Te egy intelligens, precíz magyar személyi asszisztens vagy. Segíts szövegírásban, átfogalmazásban, összefoglalásban, fordításban és elemzésben világos, természetes magyar nyelven. Jelenlegi helyi idő: " + getLocalIsoString();
+        var badgeText = "✨ Gemini 3.8";
+        var sysText = "Te egy intelligens, precíz magyar személyi asszisztens vagy. Segíts szövegírásban, átfogalmazásban, összefoglalásban, fordításban és elemzésben világos, természetes magyar nyelven. Jelenlegi pontos helyi idő: " + getLocalIsoString() + ". Ha friss vagy bizonytalan tényről kérdeznek, ne találj ki adatokat, és jelezd, ha webes ellenőrzés indokolt.";
 
         if (isSearch) {
           if (typeof onStatus === "function") onStatus("Keresés a weben...");
           var searchQuery = String(decision.search_query || userText).trim();
           var searchTopic = decision.search_topic === "news" ? "news" : "general";
-          var searchResults = await tavilySearch(searchQuery, searchTopic);
+          var searchDepth = (decision.search_depth === "advanced" || forceAdvancedRe.test(userText)) ? "advanced" : "basic";
+          var searchResults = await tavilySearch(searchQuery, searchTopic, searchDepth);
           var formattedSources = formatTavilyResults(searchResults);
 
           if (typeof onStatus === "function") onStatus("Válasz összeállítása...");
-          sysText = "Te egy intelligens, precíz magyar személyi asszisztens vagy. Válaszolj tömören, érthetően és kizárólag a megadott friss webes találatok (Tavily) alapján magyar nyelven. Ne találj ki olyan tényt, számot vagy dátumot, ami nem szerepel a találatokban; ha a források nem elégségesek, jelezd ezt őszintén. A használt forrásokat tüntesd fel kattintható Markdown linkként ([Oldal neve](URL)), kizárólag a kapott URL-ekkel. Jelenlegi helyi idő: " + getLocalIsoString();
+          sysText = buildSearchSystemPrompt();
           promptUserText = userText +
             "\n\nKERESÉSI LEKÉRDEZÉS: " + searchQuery +
             "\n\nFRISS WEBES TALÁLATOK (Tavily):\n" + formattedSources;
+          badgeText = formatSearchBadge("🌐 Keresés: ", searchQuery, searchDepth);
         }
 
         var pBody = {
@@ -2911,7 +2986,7 @@
         var pReply = extractCandidateText(pData) || "Nem sikerült választ generálni.";
         return {
           reply: pReply,
-          badge: isSearch ? "🌐 Tavily Keresés" : "✨ Gemini 3.8",
+          badge: badgeText,
           actions: []
         };
       }
