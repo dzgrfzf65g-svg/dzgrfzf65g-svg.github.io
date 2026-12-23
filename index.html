@@ -54,33 +54,39 @@
   .app-shell {
     position: fixed;
     top: 0;
+    top: var(--vvtop, 0px);
     left: 0;
     right: 0;
     height: 100vh;
     height: 100dvh;
     height: var(--vvh, 100dvh);
-    transform: translate3d(0, var(--vvtop, 0px), 0);
     z-index: 2;
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
-  /* Zárolt nézet üres chatnél (nincs felesleges görgetés vagy iOS rugózás) */
-  html.is-empty #app {
-    overflow-y: hidden;
-    touch-action: none;
+  /* Finom felső aurafény gondolkodás közben */
+  .thinking-aura {
+    position: fixed;
+    top: 0;
+    top: var(--vvtop, 0px);
+    left: 0;
+    right: 0;
+    height: 76px;
+    z-index: 12;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      ellipse 90% 100% at 50% 0%,
+      rgba(100, 210, 255, 0.24) 0%,
+      rgba(191, 90, 242, 0.16) 45%,
+      rgba(0, 0, 0, 0) 78%
+    );
+    transition: opacity 0.45s var(--ios-sheet);
   }
-  html, body {
-    margin: 0;
-    padding: 0;
-    min-height: 100vh;
-    min-height: 100dvh;
-    overflow-x: hidden;
-    background-color: var(--bg);
-    color: var(--label);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
-    font-size: 17px;
-    line-height: 1.5;
+  .thinking-aura.active {
+    opacity: 1;
+  }
   /* Belső görgethető chat-terület – csak ez mozog görgetéskor */
   #app {
     position: relative;
@@ -93,16 +99,29 @@
     overscroll-behavior-y: contain;
     scroll-behavior: smooth;
     padding: calc(74px + env(safe-area-inset-top)) 16px calc(94px + env(safe-area-inset-bottom)) 16px;
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-    transition: opacity 0.42s var(--ios-sheet), transform 0.48s var(--ios-spring);
+    opacity: 1;
+    transform: none;
+  }
+  /* Zárolt nézet üres chatnél (nincs felesleges görgetés vagy iOS rugózás) */
+  html.is-empty #app {
+    overflow-y: hidden;
+    touch-action: none;
   }
   html.kb-open #app {
     padding-bottom: 86px;
   }
+  @keyframes appEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
   #app.ready {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
+    animation: appEnter 0.45s var(--ios-spring) backwards;
   }
 
   /* Header – mindig rögzítve felül a látható kereten belül */
@@ -120,6 +139,15 @@
     background: linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 55%, rgba(0, 0, 0, 0));
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  /* Minden gomb biztosan fogadjon koppintást iOS-en, az ikon ne vegye el a találatot */
+  button {
+    touch-action: manipulation;
+    pointer-events: auto;
+  }
+  button svg {
     pointer-events: none;
   }
   /* Floating iOS bottom input dock – mindig közvetlenül a billentyűzet fölött */
@@ -147,12 +175,14 @@
     color: var(--label);
     white-space: nowrap;
     flex-shrink: 0;
+    pointer-events: auto;
   }
   .header-actions {
     display: flex;
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
+    pointer-events: auto;
   }
 
   /* Unified white-on-black iOS capsule buttons */
@@ -289,28 +319,28 @@
     display: none;
     background: rgba(255, 69, 58, 0.16);
     border: 0.5px solid rgba(255, 69, 58, 0.45);
-    color: #ff9f9a;
-    padding: 10px 14px;
-    border-radius: 14px;
-    font-size: 12px;
-    word-break: break-all;
-    margin-bottom: 16px;
-  }
-
-  #chat {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  @keyframes userBubbleIn {
-    from {
+  /* Per-paragraph / per-block reveal animation (WebKit-biztos: nincs opacity:0 alap vagy forwards ragadás) */
+  @keyframes blockRevealIn {
+    0% {
       opacity: 0;
-      transform: translate3d(0, 10px, 0) scale(0.95);
+      transform: translate3d(0, -18px, 0);
     }
-    to {
+    48% {
       opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+  .block-reveal {
+    animation: blockRevealIn 0.54s cubic-bezier(0.18, 0.62, 0.32, 1) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #app.ready,
+    .user-msg,
+    .block-reveal {
+      animation: none !important;
     }
   }
   .user-msg {
@@ -590,17 +620,6 @@
     animation: typingPulse 1.3s ease-in-out infinite;
   }
 
-  /* Floating iOS bottom input dock */
-  .input-dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 3;
-    pointer-events: none;
-    padding: 20px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 58%, rgba(0, 0, 0, 0));
-  }
   .file-preview-bar {
     display: none;
     pointer-events: auto;
@@ -681,6 +700,7 @@
     font-size: 16px;
     font-family: inherit;
     padding-left: 2px;
+    touch-action: pan-x;
   }
   .input-pill input[type="text"]::placeholder {
     color: var(--label-tertiary);
@@ -1237,9 +1257,19 @@
 
       var delay = 0;
       for (var t = 0; t < targets.length; t++) {
-        var target = targets[t].el;
-        target.classList.add("block-reveal");
-        target.style.animationDelay = delay + "ms";
+        (function(target, d) {
+          target.classList.add("block-reveal");
+          target.style.animationDelay = d + "ms";
+          var cleaned = false;
+          function cleanup() {
+            if (cleaned) return;
+            cleaned = true;
+            target.classList.remove("block-reveal");
+            target.style.animationDelay = "";
+          }
+          target.addEventListener("animationend", cleanup, { once: true });
+          setTimeout(cleanup, d + 700);
+        })(targets[t].el, delay);
         var inc = delay < 650 ? targets[t].step : 30;
         delay = Math.min(delay + inc, 1200);
       }
@@ -1365,42 +1395,95 @@
     if (historyList.length > 0) {
       document.getElementById("welcome").style.display = "none";
       historyList.forEach(function(item) {
-        var txt = (item.parts && item.parts[0] && item.parts[0].text) || "";
-        if (!txt) return;
-        var div = document.createElement("div");
-        div.className = item.role === "user" ? "user-msg" : "bot-msg";
-        div.innerHTML = item.role === "user" ? formatText(txt) : renderMarkdown(txt);
-        chat.appendChild(div);
-      });
+    var touchStartX = 0;
+    var touchStartY = 0;
+    var lastTouchX = 0;
+    var lastTouchY = 0;
+    var touchDragLocked = false;
+
+    function getTouchEl(target) {
+      if (!target) return null;
+      return target.nodeType === 1 ? target : target.parentElement;
     }
 
-    // Üres chat esetén letiltjuk a görgetést és a touch-rugózást, tartalomnál visszaengedjük
-    function isEmptyState() {
-      return chat.children.length === 0 && !DEBUG_ERR;
-    }
-
-    function syncEmptyState() {
-      var empty = isEmptyState();
-      document.documentElement.classList.toggle("is-empty", empty);
-      if (empty && appEl && appEl.scrollTop > 0) {
-        appEl.scrollTo({ top: 0, behavior: "auto" });
+    document.addEventListener("touchstart", function(e) {
+      if (e.touches && e.touches.length === 1) {
+        touchStartX = lastTouchX = e.touches[0].clientX;
+        touchStartY = lastTouchY = e.touches[0].clientY;
+        touchDragLocked = false;
       }
-    }
+    }, { passive: true });
 
     document.addEventListener("touchmove", function(e) {
-      var target = e.target;
-      if (target && target.closest && target.closest("input, textarea, .debug-box")) return;
-      if (isEmptyState()) {
+      if (!e.touches || e.touches.length !== 1) return;
+      var curX = e.touches[0].clientX;
+      var curY = e.touches[0].clientY;
+      var totalDx = Math.abs(curX - touchStartX);
+      var totalDy = Math.abs(curY - touchStartY);
+      var dy = curY - lastTouchY;
+      lastTouchX = curX;
+      lastTouchY = curY;
+
+      var el = getTouchEl(e.target);
+      var isHoriz = totalDx > totalDy;
+
+      // Ne szakítsuk meg a gombok/linkek/beviteli mezők koppintását apró ujjmozdulatnál (iOS click védelem)
+      var interactive = el && el.closest && el.closest("button, a, label, input");
+      if (!touchDragLocked && totalDx < 10 && totalDy < 10) {
+        if (interactive || (totalDx < 5 && totalDy < 5)) return;
+      }
+
+      // Szövegmezőben a vízszintes kurzormozgatás maradjon, a valódi függőleges oldalhúzást blokkoljuk
+      if (el && el.closest && el.closest("input")) {
+        if (!isHoriz) {
+          touchDragLocked = true;
+          e.preventDefault();
+        }
+        return;
+      }
+
+      // Görgethető hiba- vagy másolómezők kezelése saját határokon belül
+      var innerScroll = el && el.closest ? el.closest("textarea, .debug-box") : null;
+      if (innerScroll && innerScroll.scrollHeight > innerScroll.clientHeight + 1) {
+        var iMax = innerScroll.scrollHeight - innerScroll.clientHeight;
+        if ((innerScroll.scrollTop <= 0 && dy > 0) || (innerScroll.scrollTop >= iMax - 1 && dy < 0)) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      // Vízszintes görgetés engedése kódblokkokban és táblázatokban
+      if (isHoriz && el && el.closest && el.closest("pre, .md-table-wrap")) {
+        return;
+      }
+
+      // Üres chaten vagy a rögzített fejlécen/alsó sávon valódi húzásnál se mozduljon el a nézet
+      if (isEmptyState() || (el && el.closest && el.closest(".header, .input-dock"))) {
+        if (!interactive || (!isHoriz && totalDy >= 10)) {
+          touchDragLocked = true;
+          e.preventDefault();
+        }
+        return;
+      }
+
+      // Ha a tartalom nem ér túl a képernyőn vagy a peremen jár, ne adódjon át a görgetés a Safarinak
+      if (!appEl || !el || !appEl.contains(el)) {
         e.preventDefault();
         return;
       }
-      // A rögzített fejlécen/alsó sávon húzva ne rugózzon el az egész iOS nézet
-      if (target && target.closest && target.closest(".header, .input-dock")) {
+
+      var maxScroll = appEl.scrollHeight - appEl.clientHeight;
+      if (maxScroll <= 1) {
+        e.preventDefault();
+        return;
+      }
+      if ((appEl.scrollTop <= 0 && dy > 0) || (appEl.scrollTop >= maxScroll - 1 && dy < 0)) {
         e.preventDefault();
       }
     }, { passive: false });
 
-    // A visualViewport figyelésével a keret mindig követi a billentyűzet tetejét
+    // A visualViewport figyelésével a keret mindig pontosan követi a billentyűzet tetejét
+    var baseInnerHeight = window.innerHeight;
     var prevVvH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     var vvRaf = 0;
 
@@ -1414,12 +1497,20 @@
       if (vv) {
         var h = Math.round(vv.height);
         var top = Math.max(0, Math.round(vv.offsetTop));
-        var kbOpen = (window.innerHeight - vv.height) > 120;
+        var inpFocused = document.activeElement === inp;
+        if (!inpFocused && h >= baseInnerHeight - 10) {
+          baseInnerHeight = h;
+        }
+        var refH = Math.max(window.innerHeight, baseInnerHeight);
+        var kbOpen = (refH - h) > 100 || (inpFocused && (window.innerHeight - h) > 60);
+
         root.style.setProperty("--vvh", h + "px");
         root.style.setProperty("--vvtop", top + "px");
         root.classList.toggle("kb-open", kbOpen);
 
-        if (h < prevVvH && wasNearBottom && appEl && !isEmptyState()) {
+        if (appEl && (isEmptyState() || appEl.scrollHeight <= appEl.clientHeight + 1)) {
+          appEl.scrollTo({ top: 0, behavior: "auto" });
+        } else if (h < prevVvH && wasNearBottom && appEl) {
           appEl.scrollTo({ top: appEl.scrollHeight, behavior: "auto" });
         }
         prevVvH = h;
@@ -1443,15 +1534,22 @@
       window.visualViewport.addEventListener("scroll", scheduleViewportSync);
     }
     window.addEventListener("resize", scheduleViewportSync);
+    window.addEventListener("scroll", scheduleViewportSync, { passive: true });
     window.addEventListener("load", syncViewport);
     window.addEventListener("orientationchange", function() {
-      setTimeout(syncViewport, 120);
+      baseInnerHeight = 0;
+      setTimeout(function() {
+        baseInnerHeight = window.innerHeight;
+        syncViewport();
+      }, 120);
       setTimeout(syncViewport, 350);
     });
     inp.addEventListener("focus", function() {
-      setTimeout(syncViewport, 60);
-      setTimeout(syncViewport, 200);
-      setTimeout(syncViewport, 420);
+      window.scrollTo(0, 0);
+      syncViewport();
+      setTimeout(function() { if (window.scrollY !== 0) window.scrollTo(0, 0); syncViewport(); }, 60);
+      setTimeout(function() { if (window.scrollY !== 0) window.scrollTo(0, 0); syncViewport(); }, 220);
+      setTimeout(function() { if (window.scrollY !== 0) window.scrollTo(0, 0); syncViewport(); }, 420);
     });
     inp.addEventListener("blur", function() {
       setTimeout(function() {
@@ -1461,7 +1559,11 @@
       setTimeout(function() {
         if (document.activeElement !== inp && window.scrollY !== 0) window.scrollTo(0, 0);
         syncViewport();
-      }, 320);
+      }, 240);
+      setTimeout(function() {
+        if (document.activeElement !== inp && window.scrollY !== 0) window.scrollTo(0, 0);
+        syncViewport();
+      }, 420);
     });
 
     syncViewport();
@@ -1821,6 +1923,11 @@
         eDiv.textContent = "Hiba: " + err.message;
         chat.appendChild(eDiv);
       }
+
+      busy = false;
+      orb.classList.remove("loading");
+      if (thinkingAura) thinkingAura.classList.remove("active");
+      updateSendBtn();
 
       if (bDiv && appEl) {
         var rect = bDiv.getBoundingClientRect();
